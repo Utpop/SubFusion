@@ -1903,6 +1903,29 @@ internal static class Program
         // 拖拽排序：ListView 必须同时开启 CanDragItems / CanReorderItems，
         // 并且自己挂 DragOver —— 根元素 DragOver 返回 None 时内部重排会被拒绝，
         // 表现就是「鼠标拖动完全没反应」。
+        // 默认输出名固定为「首个文件名 + _Merged」，不随输入数量变化：
+        // 文件名是给「这是哪一批素材」用的，数量只是当时的界面状态，
+        // 多拖一个文件就改名反而是负担。
+        // 只看 SuggestOutputName 的函数体：整个文件里「个视频」还出现在输入计数文案上，
+        // 全局搜索会把正常的计数当成违规。
+        int suggestAt = mergeVm.IndexOf("private string SuggestOutputName()", StringComparison.Ordinal);
+        string suggestBody = suggestAt < 0 ? "" : mergeVm.Substring(suggestAt, Math.Min(400, mergeVm.Length - suggestAt));
+        Check("K1a 默认输出名固定为 _Merged，不带输入数量",
+              suggestBody.Contains("_Merged", StringComparison.Ordinal) &&
+              !suggestBody.Contains("个视频", StringComparison.Ordinal),
+              suggestAt < 0 ? "找不到 SuggestOutputName" : "默认名仍在拼接输入数量");
+
+        // 同一条回归线：默认命名改动不得把「同名不覆盖」弄丢。
+        // 覆盖是不可逆的，避让只是多一个文件；这条一旦失效，用户上一次的成品会被静默替换。
+        string? mergeEngine = FindCoreFile(Path.Combine("Merge", "VideoMergeEngine.cs"));
+        Check("K1b 合并引擎仍对已存在的目标自动改名",
+              mergeEngine is not null &&
+              mergeEngine.Contains("OutputNaming.Unique", StringComparison.Ordinal),
+              mergeEngine is null ? "找不到 VideoMergeEngine.cs" : "引擎没有调用 OutputNaming.Unique");
+        Check("K1c 合并页不再提供覆盖开关，改为说明自动改名",
+              !mergePage.Contains("目标已存在时覆盖", StringComparison.Ordinal) &&
+              mergePage.Contains("不覆盖", StringComparison.Ordinal));
+
         Check("K2 列表开启行内拖拽重排",
               mergePage.Contains(@"CanDragItems=""True""", StringComparison.Ordinal) &&
               mergePage.Contains(@"CanReorderItems=""True""", StringComparison.Ordinal));

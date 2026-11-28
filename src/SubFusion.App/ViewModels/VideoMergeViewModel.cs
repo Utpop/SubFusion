@@ -933,11 +933,16 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         if (!userEdit) _outputNameUserEdited = false;
     }
 
+    /// <summary>
+    /// 默认输出名：始终是「首个文件名 + _Merged」。
+    ///
+    /// 不再带上输入数量：文件名是用来认出「这是哪一批素材合出来的」，
+    /// 数量只是当时的界面状态，多拖一个文件就要改名反而更麻烦。
+    /// </summary>
     private string SuggestOutputName()
     {
-        if (Inputs.Count == 0) return "merged";
-        string first = Inputs[0].DefaultChapterTitle;
-        return Inputs.Count == 1 ? first + "_merged" : first + "_等" + Inputs.Count + "个视频";
+        if (Inputs.Count == 0) return "Merged";
+        return Inputs[0].DefaultChapterTitle + "_Merged";
     }
 
     /// <summary>

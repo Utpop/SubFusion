@@ -344,7 +344,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Text="{x:Bind ViewModel.OutputName, Mode=TwoWay}" PlaceholderText="merged" />
+                                <TextBox Text="{x:Bind ViewModel.OutputName, Mode=TwoWay}" PlaceholderText="Merged" />
                                 <Button Grid.Column="1" Content="另存为" Style="{StaticResource ToolbarButtonStyle}"
                                         Command="{x:Bind ViewModel.ChooseOutputFileCommand}" />
                             </Grid>
