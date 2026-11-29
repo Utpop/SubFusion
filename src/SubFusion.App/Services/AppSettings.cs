@@ -153,6 +153,26 @@ public sealed class AppSettings
 
     #endregion
 
+    #region 批量合并默认值
+
+    private string _batchContainer = "mkv";
+    public string BatchContainer { get => _batchContainer; set => SetValue(ref _batchContainer, value); }
+    private string _batchCodec = "";
+    public string BatchCodec { get => _batchCodec; set => SetValue(ref _batchCodec, value); }
+    private double _batchCrf = 20;
+    public double BatchCrf { get => _batchCrf; set => SetValue(ref _batchCrf, value); }
+    private string _batchPreset = "medium";
+    public string BatchPreset { get => _batchPreset; set => SetValue(ref _batchPreset, value); }
+    private bool _batchAllowReencode = true;
+    public bool BatchAllowReencode { get => _batchAllowReencode; set => SetValue(ref _batchAllowReencode, value); }
+    private bool _batchVerify = true;
+    public bool BatchVerify { get => _batchVerify; set => SetValue(ref _batchVerify, value); }
+    // 批量合并的用途是「整理归档」，用户明确选择了合并后删除源文件的默认行为。
+    private bool _batchDeleteSource = true;
+    public bool BatchDeleteSource { get => _batchDeleteSource; set => SetValue(ref _batchDeleteSource, value); }
+
+    #endregion
+
     #region 视频裁剪默认值
 
     private string _trimContainer = "mkv";
@@ -278,6 +298,15 @@ public sealed class AppSettings
             MergeSalvage = Bool("merge_salvage", true);
             MergeOutputDir = Read("merge_outdir") ?? "";
 
+            BatchContainer = OneOf(Read("batch_container"), "mkv", "mkv", "mp4");
+            BatchCodec = OneOf(Read("batch_codec"), "", "", "libx264", "libx265");
+            BatchCrf = Number(Read("batch_crf"), 20);
+            BatchPreset = OneOf(Read("batch_preset"), "medium",
+                "ultrafast", "veryfast", "fast", "medium", "slow", "veryslow");
+            BatchAllowReencode = Bool("batch_allow_reencode", true);
+            BatchVerify = Bool("batch_verify", true);
+            BatchDeleteSource = Bool("batch_delete_source", true);
+
             TrimContainer = OneOf(Read("trim_container"), "mkv", "mkv", "mp4");
             TrimMode = OneOf(Read("trim_mode"), "Copy", "Copy", "Precise");
             TrimRotation = OneOf(Read("trim_rotation"), "0", "0", "90", "180", "270");
@@ -368,6 +397,14 @@ public sealed class AppSettings
                 _config.Set("merge_auto_fallback", MergeAutoFallback);
                 _config.Set("merge_salvage", MergeSalvage);
                 _config.Set("merge_outdir", MergeOutputDir);
+
+                _config.Set("batch_container", BatchContainer);
+                _config.Set("batch_codec", BatchCodec);
+                _config.Set("batch_crf", ((int)BatchCrf).ToString(CultureInfo.InvariantCulture));
+                _config.Set("batch_preset", BatchPreset);
+                _config.Set("batch_allow_reencode", BatchAllowReencode);
+                _config.Set("batch_verify", BatchVerify);
+                _config.Set("batch_delete_source", BatchDeleteSource);
 
                 _config.Set("trim_container", TrimContainer);
                 _config.Set("trim_mode", TrimMode);

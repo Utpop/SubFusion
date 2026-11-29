@@ -57,7 +57,9 @@ SubFusion/
     │   │   ├── MergePlan.cs          #     统一输出参数推导 + 分段重编码/拼接命令构建
     │   │   ├── MergeResult.cs        #     结果模型（状态/阶段/输出/章节/原因/诊断）
     │   │   ├── VideoMergeEngine.cs   #     编排：校验→探测→判定→编码→拼接→章节→校验
-    │   │   └── VideoMergeTask.cs     #     对外任务接口（RunAsync / AnalyzeAsync / ProbeAsync）
+    │   │   ├── VideoMergeTask.cs     #     对外任务接口（RunAsync / AnalyzeAsync / ProbeAsync）
+    │   │   ├── BatchFolderPlan.cs    #     批量合并扫描：父文件夹→每个子文件夹一项任务（只读磁盘）
+    │   │   └── BatchMergeRunner.cs   #     批量合并编排：逐文件夹复用 VideoMergeEngine，失败隔离
     │   ├── Compress/                 #   ★ 视频压制（独立模块，不复用裁剪/合并执行路径）
     │   │   ├── VideoEncoder.cs      #     编码器真实可用性探测（真编码 3 帧才判定）+ 三后端参数集
     │   │   ├── VideoCompressOptions.cs #   参数对象（格式/编码器偏好/码率/缩放/帧率/音频）
@@ -92,13 +94,14 @@ SubFusion/
     │   │   ├── Theme.xaml            #     语义色（浅/深/高对比）、间距、字号、圆角、弹窗宽度
     │   │   └── Controls.xaml         #     页面标题/分组标题/辅助文字/卡片/徽标/列表行等样式
     │   ├── Views/                    #   MainWindow（外壳 + IUiServices 实现）、SubtitleTrackDialog
-    │   ├── Pages/                    #   六个页面（XAML + 极薄 code-behind）
+    │   ├── Pages/                    #   七个页面（XAML + 极薄 code-behind）
     │   │   ├── SubtitlePage          #     字幕合并工作区
     │   │   ├── MergePage             #     视频合并工作区
+    │   │   ├── BatchMergePage        #     批量合并工作区（按文件夹批量合并）
     │   │   ├── TaskCenterPage        #     任务中心
     │   │   ├── CompressPage          #     视频压制工作区
     │   │   └── SettingsPage          #     设置
-    │   ├── ViewModels/               #   Shell / Subtitle / VideoMerge / TaskCenter / Settings
+    │   ├── ViewModels/               #   Shell / Subtitle / VideoMerge / BatchMerge / TaskCenter / Settings
     │   └── Services/                 #   IUiServices、AppSettings、TaskCenter、ThemeService、
     │                                 #   Converters、ClassicDialogs、CrashGuard、窗口/拖放辅助
     └── SubFusion.SelfTest/           # net8.0 控制台，仅引用 Core（不依赖 WinUI）
@@ -247,12 +250,13 @@ GUI 层是一次完整重构，界面已全部重建：**没有沿用旧 MainWin
 | --- | --- | --- |
 | 字幕合并 | `SubtitleViewModel` | 输入收集/匹配/字幕轨编辑/参数/执行/日志（实现 `IBatchEvents`） |
 | 视频合并 | `VideoMergeViewModel` | 输入与排序、兼容性分析展示、参数、执行与结果 |
+| 批量合并 | `BatchMergeViewModel` | 扫描父文件夹、逐文件夹批量执行、进度折算与逐行结果 |
 | 视频裁剪 | `VideoTrimViewModel` | 区间选择、关键帧吸附展示、参数、执行与结果 |
 | 视频压制 | `VideoCompressViewModel` | 编码器真实状态展示、画质/码率/缩放参数、体积预估、执行与结果 |
 | 任务中心 | `TaskCenterViewModel` | 统一任务列表、筛选、详情投影、取消/清理/诊断 |
 | 设置 | `SettingsViewModel` | 外观/工具/字幕默认值/视频默认值/配置文件 |
 
-- `ShellViewModel` 只做编排：持有五个页面 VM、导航状态、主题、全局状态栏。
+- `ShellViewModel` 只做编排：持有页面 VM、导航状态、主题、全局状态栏。
 - 行级模型 `SubtitleRowViewModel`、`MergeInputViewModel` 是展示投影，不持有业务逻辑。
 - **ViewModel 不引用任何 WinUI/WinRT 类型**（SelfTest C 组有断言）。平台能力一律经 `IUiServices`。
 
@@ -360,7 +364,7 @@ $env:TMP = $tmp; $env:TEMP = $tmp
 
 ## 6. 测试
 
-`SelfTest` 是唯一测试入口。完整模式 **679 项断言**全部通过（`--skip-e2e` 跳过 B 组真实编码，**665 项**）。
+`SelfTest` 是唯一测试入口。完整模式 **715 项断言**全部通过（`--skip-e2e` 跳过 B 组真实编码，**701 项**）。
 
 | 分组 | 内容 |
 | --- | --- |
@@ -382,6 +386,7 @@ $env:TMP = $tmp; $env:TEMP = $tmp
 | Q | 输出搬运与进度可见性（同卷改名 / 跨卷带进度复制 / 取消清理） |
 | S | 无损组合分配到文件夹；合并成功后按 `DeletedSources` 摘掉已被删除的输入 |
 | T | 视频压制（40 项）：编码器真实探测与缓存、软/硬编码选择策略、**三个硬件后端各自的参数集**、命令形状、真实压制、拒绝覆盖、结构守卫 |
+| U | 批量合并（36 项）：成品命名取文件夹名、扫描只认第一层、不足两个视频/无视频/仅深层有视频各自的跳过原因、名称自然排序、选项逐文件夹替换且不改动模板、接口构造、扫描器只读磁盘、行绑定必须 OneWay |
 
 G/H 的素材全部由 ffmpeg 现场生成（`lavfi` testsrc/smptebars/sine），不依赖任何外部视频文件。
 测试素材显式用 `setparams` 写 BT.709 标记，否则同一批素材的色彩字段会是「未知」，兼容性判定无法对齐。

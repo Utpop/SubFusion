@@ -695,6 +695,7 @@ public sealed partial class MainWindow : Window, IUiServices
     private async Task RouteDropAsync(IReadOnlyList<string> paths)
     {
         if (ViewModel.SelectedTag == "merge") await ViewModel.Merge.AddPathsAsync(paths);
+        else if (ViewModel.SelectedTag == "batch") await ViewModel.BatchMerge.AcceptDroppedAsync(paths);
         else if (ViewModel.SelectedTag == "trim") ViewModel.Trim.AcceptDroppedFile(paths);
         else if (ViewModel.SelectedTag == "compress") ViewModel.Compress.AcceptDroppedFile(paths);
         else await ViewModel.Subtitle.AddPathsAsync(paths);
@@ -709,6 +710,7 @@ public sealed partial class MainWindow : Window, IUiServices
         {
             "subtitle" => typeof(Pages.SubtitlePage),
             "merge" => typeof(Pages.MergePage),
+            "batch" => typeof(Pages.BatchMergePage),
             "trim" => typeof(Pages.TrimPage),
             "compress" => typeof(Pages.CompressPage),
             "tasks" => typeof(Pages.TaskCenterPage),

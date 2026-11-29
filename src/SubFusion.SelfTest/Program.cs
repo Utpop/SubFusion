@@ -111,6 +111,8 @@ internal static class Program
         await CheckGroupFolderExportAsync();
         Console.WriteLine("=== T. 视频压制（独立引擎 / 硬件编码探测 / 命令形状）");
         await CheckCompressAsync();
+        Console.WriteLine("=== U. 批量合并（按文件夹扫描 / 逐个执行 / 命名与跳过）");
+        await CheckBatchMergeAsync();
 
         Console.WriteLine();
         Console.WriteLine($"通过：{_passed} 项，失败：{Failures.Count} 项");
@@ -3934,6 +3936,210 @@ internal static class Program
                        .Contains("compressed", StringComparison.OrdinalIgnoreCase) ||
                    File.ReadAllText(Path.Combine(appRoot, "Views", "MainWindow.xaml.cs"))
                        .Contains("CompressPage", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            try { Directory.Delete(work, recursive: true); } catch { /* 忽略 */ }
+        }
+    }
+
+    /// <summary>
+    /// 批量合并：一个父文件夹下每个子文件夹各合并成一个以文件夹名命名的成品。
+    ///
+    /// 这一节守的是「扫描规则」与「逐文件夹执行」两条契约：
+    /// 扫描只读磁盘、只认第一层、不足两个视频必须跳过并给出原因；
+    /// 执行按文件夹逐个跑，一个失败不影响其余。
+    /// </summary>
+    private static async Task CheckBatchMergeAsync()
+    {
+        string work = Path.Combine(Path.GetTempPath(), "subfusion_batch_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(work);
+        try
+        {
+            // ---- 成品命名：取自文件夹名 ----
+            Equal("U1 成品名取文件夹名",
+                  "【Aries Possession】26~08 Tifa & Cloud.mkv",
+                  BatchFolderPlanner.BuildOutputFileName("【Aries Possession】26~08 Tifa & Cloud", ".mkv"));
+            Equal("U2 文件夹名已带视频扩展名时不重复拼扩展名",
+                  "第 1 集.mkv",
+                  BatchFolderPlanner.BuildOutputFileName("第 1 集.mkv", ".mkv"));
+            Equal("U3 文件夹名里的非法字符被消毒",
+                  "a_b_c.mp4",
+                  BatchFolderPlanner.BuildOutputFileName("a:b*c", ".mp4"));
+            Equal("U4 空文件夹名有兜底",
+                  "未命名.mkv",
+                  BatchFolderPlanner.BuildOutputFileName("   ", ".mkv"));
+            Equal("U5 容器规整：非 mp4 一律按 mkv",
+                  ".mkv", BatchFolderPlanner.NormalizeExtension("MP4x"));
+            Equal("U6 容器规整：mp4 大写也识别",
+                  ".mp4", BatchFolderPlanner.NormalizeExtension(" MP4 "));
+
+            // ---- 扫描：只取第一层、不足两个跳过、按名称自然排序 ----
+            // 目录结构：
+            //   work/
+            //     第 10 集/   a.mkv b.mkv          → 处理
+            //     第 2 集/    a.mkv b.mkv c.mkv    → 处理
+            //     单集/       only.mkv             → 跳过（仅一个视频）
+            //     空目录/                          → 跳过（无视频）
+            //     深层/       子目录/x.mkv y.mkv   → 跳过（本层没有视频）
+            //     loose.mkv                        → 不计入任何文件夹
+            string dir10 = Path.Combine(work, "第 10 集");
+            string dir2 = Path.Combine(work, "第 2 集");
+            string dirSingle = Path.Combine(work, "单集");
+            string dirEmpty = Path.Combine(work, "空目录");
+            string dirDeep = Path.Combine(work, "深层");
+            string dirDeepChild = Path.Combine(dirDeep, "子目录");
+            Directory.CreateDirectory(dir10);
+            Directory.CreateDirectory(dir2);
+            Directory.CreateDirectory(dirSingle);
+            Directory.CreateDirectory(dirEmpty);
+            Directory.CreateDirectory(dirDeepChild);
+
+            await File.WriteAllTextAsync(Path.Combine(dir10, "b.mkv"), "b");
+            await File.WriteAllTextAsync(Path.Combine(dir10, "a.mkv"), "a");
+            await File.WriteAllTextAsync(Path.Combine(dir2, "c.mkv"), "c");
+            await File.WriteAllTextAsync(Path.Combine(dir2, "a.mkv"), "a");
+            await File.WriteAllTextAsync(Path.Combine(dir2, "b.mkv"), "b");
+            await File.WriteAllTextAsync(Path.Combine(dirSingle, "only.mkv"), "o");
+            await File.WriteAllTextAsync(Path.Combine(dirDeepChild, "x.mkv"), "x");
+            await File.WriteAllTextAsync(Path.Combine(dirDeepChild, "y.mkv"), "y");
+            await File.WriteAllTextAsync(Path.Combine(work, "loose.mkv"), "l");
+
+            BatchFolderPlan plan = BatchFolderPlanner.Scan(work, "mkv");
+            Check("U7 只处理第一层中含两个以上视频的子文件夹", plan.FolderCount == 2,
+                  "实际 " + plan.FolderCount + "：" + string.Join("、", plan.Folders.Select(f => f.FolderName)));
+            // 自然排序：第 2 集必须排在第 10 集之前，否则用户看到的处理顺序与观感相反。
+            Sequence("U8 文件夹按名称自然排序（第 2 集在第 10 集之前）",
+                     new[] { "第 2 集", "第 10 集" },
+                     plan.Folders.Select(f => f.FolderName));
+            Check("U9 每个文件夹的视频按文件名自然排序", plan.Folders.All(f =>
+                      f.Videos.Count >= 2 &&
+                      f.Videos.Zip(f.Videos.Skip(1)).All(p =>
+                          SubFusion.Core.Media.NaturalComparer.Instance.Compare(
+                              Path.GetFileName(p.First), Path.GetFileName(p.Second)) <= 0)));
+
+            BatchFolderSkipped? single = plan.Skipped.FirstOrDefault(s => s.FolderName == "单集");
+            Check("U10 只有一个视频的文件夹被跳过并说明原因",
+                  single is not null && single.Reason == BatchSkipReason.SingleVideo &&
+                  single.ReasonText.Contains("仅", StringComparison.Ordinal),
+                  single is null ? "未出现在跳过列表" : single.ReasonText);
+            Check("U11 没有视频的文件夹被跳过的原因是「没有视频」",
+                  plan.Skipped.Any(s => s.FolderName == "空目录" && s.Reason == BatchSkipReason.NoVideo));
+            // 「本层没有、深层有」必须与「完全没有」分开：用户看到同一条提示会以为扫错了。
+            Check("U12 视频只在更深层时单独说明（不递归）",
+                  plan.Skipped.Any(s => s.FolderName == "深层" && s.Reason == BatchSkipReason.DeeperOnly));
+            Check("U13 父文件夹根目录下的散装视频被计数并提示",
+                  plan.RootVideoCount == 1 && plan.Notices.Any(n => n.Contains("不处理", StringComparison.Ordinal)),
+                  "RootVideoCount=" + plan.RootVideoCount);
+            Check("U14 计划的成品全部落在父文件夹下",
+                  plan.Folders.All(f =>
+                      string.Equals(Path.GetDirectoryName(f.OutputPath), plan.ParentRoot,
+                                    StringComparison.OrdinalIgnoreCase)));
+            Check("U15 成品文件名来自各自文件夹且互不相同",
+                  plan.Folders.Select(f => f.OutputFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                  == plan.FolderCount);
+            Check("U16 汇总文本包含可合并与已跳过的数量",
+                  plan.SummaryText.Contains(plan.FolderCount.ToString(CultureInfo.InvariantCulture),
+                                            StringComparison.Ordinal) &&
+                  plan.SummaryText.Contains(plan.Skipped.Count.ToString(CultureInfo.InvariantCulture),
+                                            StringComparison.Ordinal),
+                  plan.SummaryText);
+
+            // ---- 选项构造：逐文件夹只替换输入与输出 ----
+            var template = new VideoMergeOptions
+            {
+                Container = "mkv", Crf = 21, Preset = "fast",
+                AutoChapters = true, VerifyOutput = true, DeleteSourceAfterVerify = true,
+                Inputs = new List<string> { "旧输入.mp4" },
+                OutputPath = Path.Combine(work, "旧输出.mkv"),
+            };
+            BatchFolderItem item = plan.Folders[0];
+            VideoMergeOptions built = BatchMergeRunner.BuildOptions(template, item);
+            Sequence("U17 每个文件夹的输入替换为该文件夹自己的视频",
+                     item.Videos, built.Inputs);
+            Equal("U18 输出路径替换为父文件夹下的成品名", item.OutputPath, built.OutputPath);
+            Equal("U19 其余编码参数沿用模板（CRF）", 21, built.Crf);
+            Equal("U20 其余编码参数沿用模板（preset）", "fast", built.Preset);
+            Check("U21 删源设置按模板沿用", built.DeleteSourceAfterVerify);
+            Check("U22 章节标题按本次输入重新取（不串上一批文件名）",
+                  built.ChapterTitles.Count == item.Videos.Count &&
+                  built.ChapterTitles[0] == Path.GetFileNameWithoutExtension(item.Videos[0]),
+                  string.Join("、", built.ChapterTitles));
+            // 模板本身必须原封不动：它被所有文件夹复用，被改一次后面全错。
+            Equal("U23 构造选项不改动模板本身", "旧输入.mp4", template.Inputs[0]);
+            Equal("U24 构造选项不改动模板的输出路径",
+                  Path.Combine(work, "旧输出.mkv"), template.OutputPath);
+
+            // ---- 空计划：报错而不是静默通过 ----
+            var emptyPlan = new BatchFolderPlan { ParentRoot = work };
+            BatchMergeResult empty = await BatchMergeRunner.RunAsync(
+                emptyPlan, template, new VideoMergeTask(await FfmpegTools.ResolveAsync(null, null)));
+            Check("U25 没有可合并的文件夹时明确报错", !empty.Ok && empty.Error.Length > 0, empty.Error);
+
+            // ---- 结果对象：状态与汇总 ----
+            var okResult = new BatchFolderResult
+            {
+                FolderName = "第 2 集", FolderPath = dir2, Ok = true,
+                OutputPath = Path.Combine(work, "第 2 集.mkv"), InputCount = 3, DeletedCount = 3,
+            };
+            Check("U26 成功行的摘要包含成品名与视频数",
+                  okResult.SummaryText.Contains("第 2 集.mkv", StringComparison.Ordinal) &&
+                  okResult.SummaryText.Contains("3 个视频", StringComparison.Ordinal),
+                  okResult.SummaryText);
+            var failResult = new BatchFolderResult { FolderName = "坏目录", Ok = false, Error = "输入文件无法读取" };
+            Check("U27 失败行的摘要以「失败」开头", failResult.SummaryText.StartsWith("失败", StringComparison.Ordinal));
+            var batch = new BatchMergeResult { ParentRoot = work, Folders = { okResult, failResult } };
+            Check("U28 批次汇总如实统计成功与失败",
+                  batch.OkCount == 1 && batch.FailCount == 1 && !batch.Ok,
+                  batch.SummaryText);
+            Check("U29 批次汇总说明已删除的源文件数", batch.TotalDeleted == 3, batch.SummaryText);
+
+            // ---- 界面接线：页面 / ViewModel / 导航 / 自检覆盖 ----
+            string appRoot = FindAppRoot() ?? "";
+            Check("U30 批量合并页与 ViewModel 已建立",
+                  File.Exists(Path.Combine(appRoot, "Pages", "BatchMergePage.xaml")) &&
+                  File.Exists(Path.Combine(appRoot, "ViewModels", "BatchMergeViewModel.cs")));
+            Check("U31 已接入导航（外壳页面表与 Frame 路由都要有）",
+                  File.ReadAllText(Path.Combine(appRoot, "ViewModels", "ShellViewModel.cs"))
+                      .Contains("\"batch\"", StringComparison.Ordinal) &&
+                  File.ReadAllText(Path.Combine(appRoot, "Views", "MainWindow.xaml.cs"))
+                      .Contains("BatchMergePage", StringComparison.Ordinal));
+            Check("U32 导航菜单里有一级入口",
+                  File.ReadAllText(Path.Combine(appRoot, "Views", "MainWindow.xaml"))
+                      .Contains("Tag=\"batch\"", StringComparison.Ordinal));
+            // 单文件发布靠「只在发布清单里保留 .xbf」避免启动崩溃；
+            // 新增页面不能被漏掉，否则单文件版会在切到该页时抛 XamlParseException。
+            Check("U33 批量合并页的 XAML 会被打包成 .xbf（发布清单按通配收集）",
+                  File.ReadAllText(Path.Combine(appRoot, "SubFusion.App.csproj"))
+                      .Contains("$(TargetDir)**\\*.xbf", StringComparison.Ordinal));
+            // 行对象原地刷新：模板里漏写 Mode=OneWay 会让状态永远停在扫描时的那一个值。
+            string pageXaml = File.ReadAllText(Path.Combine(appRoot, "Pages", "BatchMergePage.xaml"));
+            int templateStart = pageXaml.IndexOf("<DataTemplate", StringComparison.Ordinal);
+            string templateRegion = templateStart >= 0 ? pageXaml[templateStart..] : "";
+            int templateEnd = templateRegion.IndexOf("</DataTemplate>", StringComparison.Ordinal);
+            if (templateEnd >= 0) templateRegion = templateRegion[..templateEnd];
+            var oneTime = System.Text.RegularExpressions.Regex
+                .Matches(templateRegion, @"\{x:Bind\s+(?<path>[A-Za-z_][\w.]*)\s*(?<modes>(,\s*[^}]*)?)\}")
+                .Where(m => !m.Groups["modes"].Value.Contains("Mode=", StringComparison.Ordinal))
+                .Select(m => m.Groups["path"].Value)
+                .Distinct()
+                .ToArray();
+            Check("U34 批量合并页的行绑定带 Mode=OneWay（否则行状态不会刷新）",
+                  oneTime.Length == 0,
+                  oneTime.Length == 0 ? "全部显式声明" : "默认 OneTime 的绑定：" + string.Join("、", oneTime));
+            // 扫描与执行分离：扫描必须能在完全不动文件的前提下重做。
+            string? plannerSource = FindCoreFile(Path.Combine("Merge", "BatchFolderPlan.cs"));
+            Check("U35 扫描器只读磁盘（不写任何文件）",
+                  plannerSource is not null &&
+                  !plannerSource.Contains("File.WriteAll", StringComparison.Ordinal) &&
+                  !plannerSource.Contains("File.Move", StringComparison.Ordinal) &&
+                  !plannerSource.Contains("Directory.CreateDirectory", StringComparison.Ordinal),
+                  "扫描会留下痕迹就无法在改主意后安全重做");
+            string? runnerSource = FindCoreFile(Path.Combine("Merge", "BatchMergeRunner.cs"));
+            Check("U36 批量执行走同一套合并引擎（不另写合并流程）",
+                  runnerSource is not null &&
+                  runnerSource.Contains("VideoMergeTask", StringComparison.Ordinal) &&
+                  runnerSource.Contains("task.RunAsync", StringComparison.Ordinal));
         }
         finally
         {

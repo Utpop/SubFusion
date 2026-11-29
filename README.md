@@ -44,6 +44,23 @@ SubFusion 是一款 Windows x64 桌面工具，用于处理本地视频与字幕
 | 截断素材处理 | 输入文件尾部数据缺失时，可仅保留可读取部分继续合并，并在结果中说明缺失时长 |
 | 安全落盘 | 校验通过后才移动至最终路径；失败不残留半成品 |
 
+### 1.2.1 批量合并
+
+当一批素材按「一个文件夹 = 一集 / 一段」组织时（例如影视论坛按作品与日期分文件夹保存），逐个添加文件再逐次合并效率很低。批量合并页用于这种场景：选定一个父文件夹，程序对其中**每个第一层子文件夹**各自执行一次完整合并。
+
+| 项目 | 说明 |
+| --- | --- |
+| 扫描规则 | 仅处理父文件夹的**第一层**子文件夹，且只读取该层自身的视频；不递归。每个至少含 2 个视频的子文件夹各算一项任务 |
+| 成品命名 | 成品名称取自**子文件夹的名称**（扩展名随输出格式），统一写入父文件夹；文件夹名已带视频扩展名时不会重复拼接 |
+| 合并顺序 | 文件夹内视频按文件名自然排序（「第 2 集」排在「第 10 集」之前），即合并顺序 |
+| 逐文件夹执行 | 一个文件夹完成并通过校验后，自动进入下一个；单个文件夹失败不影响其余文件夹，全部结束后统一汇报 |
+| 跳过的文件夹 | 只含 1 个视频、没有视频、或视频仅在更深层子文件夹中的文件夹一律跳过，并逐条列出原因 |
+| 根目录散装视频 | 父文件夹根目录下的视频不属于任何子文件夹，不参与本批次，扫描结果中会注明其数量 |
+| 目标同名 | 父文件夹下已存在同名成品时自动改用 `名称 (1)` 等未被占用的名称，不覆盖 |
+| 章节 | MKV 输出时每个文件夹的成品各自生成章节，标题取自该文件夹内的文件名 |
+
+跳过的判定意图是：一个视频「合并」只是换个封装与名字，在用户不知情时替他改名，比不动更糟。因此程序不代为处理，只如实报告。
+
 ### 1.3 视频裁剪
 
 | 项目 | 说明 |
@@ -77,6 +94,7 @@ SubFusion 是一款 Windows x64 桌面工具，用于处理本地视频与字幕
 | 模块 | 默认文件名 |
 | --- | --- |
 | 视频合并 | `<列表首个文件名>_Merged`（与输入数量无关） |
+| 批量合并 | `<子文件夹名称>` |
 | 视频裁剪 | `<源文件名>_trim` |
 | 视频压制 | `<源文件名>_compressed` |
 
@@ -167,12 +185,12 @@ SubFusion/
     │   ├── Models/            #   字幕侧模型（SubTrack / Job / Options 等）
     │   ├── Services/          #   配置、工具定位、编码、匹配、命令构建、输出校验、文件搬运
     │   ├── Media/             #   媒体探测与 ffmpeg 工具门面（各模块共享）
-    │   ├── Merge/             #   视频合并引擎、兼容性判定、命令规划、组合导出
+    │   ├── Merge/             #   视频合并引擎、兼容性判定、命令规划、组合导出、按文件夹批量合并
     │   ├── Trim/              #   视频裁剪引擎、关键帧扫描、旋转方案、音画同步检测
     │   ├── Compress/          #   视频压制引擎、编码器探测与选择
     │   └── Chapters/          #   MKV 章节时间轴与 ffmetadata 写入
     ├── SubFusion.App/         # WinUI 3 桌面应用
-    │   ├── Pages/             #   字幕合并 / 视频合并 / 视频裁剪 / 视频压制 / 任务中心 / 设置
+    │   ├── Pages/             #   字幕合并 / 视频合并 / 批量合并 / 视频裁剪 / 视频压制 / 任务中心 / 设置
     │   ├── ViewModels/        #   各页面 ViewModel（不引用任何 WinUI 类型）
     │   ├── Views/             #   主窗口与字幕轨编辑对话框
     │   ├── Services/          #   UI 服务、对话框、崩溃保护、主题、设置存储
@@ -195,6 +213,7 @@ SubFusion/
 | 媒体工具 | `ffmpeg`、`ffprobe` |
 | 字幕合并 | `container`、`mode`、`vcodec`、`acodec`、`crf`、`preset`、`workers`、`suffix`、`outdir`、`sync_outdir`、`keep_existing_subs`、`keep_metadata`、`convert_encoding`、`hard_multi`、`verify`、`replace_source`、`overwrite`、`threshold`、`recursive` |
 | 视频合并 | `merge_container`、`merge_allow_reencode`、`merge_codec`、`merge_crf`、`merge_preset`、`merge_fit`、`merge_audio`、`merge_chapters`、`merge_verify`、`merge_delete_source`、`merge_partial_reencode`、`merge_auto_fallback`、`merge_salvage`、`merge_outdir` |
+| 批量合并 | `batch_container`、`batch_codec`、`batch_crf`、`batch_preset`、`batch_allow_reencode`、`batch_verify`、`batch_delete_source` |
 | 视频裁剪 | `trim_container`、`trim_mode`、`trim_rotation`、`trim_codec`、`trim_crf`、`trim_preset`、`trim_verify`、`trim_outdir` |
 | 视频压制 | `compress_container`、`compress_codec`、`compress_encoder`、`compress_backend`、`compress_hw_quality`、`compress_quality`、`compress_rate_control`、`compress_bitrate`、`compress_preset`、`compress_resize`、`compress_long_edge`、`compress_fps`、`compress_reencode_audio`、`compress_audio_bitrate`、`compress_hw_decode`、`compress_verify`、`compress_outdir` |
 | 会话 | `last_dir` |
@@ -216,10 +235,10 @@ SubFusion/
 ## 七、验证状态
 
 - `dotnet build SubFusion.sln -c Release`：**0 警告，0 错误**
-- `SubFusion.SelfTest --skip-e2e`：**665 项通过，0 失败**
-- 完整自检（含真实 ffmpeg 端到端）：**679 项通过，0 失败**
+- `SubFusion.SelfTest --skip-e2e`：**701 项通过，0 失败**
+- 完整自检（含真实 ffmpeg 端到端）：**715 项通过，0 失败**
 
-自检覆盖范围包括：与 Python 版逐项等价性比对、真实编码与合并端到端验证、界面布局约束、重负载健壮性、替换原文件、并发隔离、视频合并引擎、MKV 章节、校验阶梯、片段级重编码、视频裁剪、视频压制与硬件编码探测、输出命名避让、进度可达性等。
+自检覆盖范围包括：与 Python 版逐项等价性比对、真实编码与合并端到端验证、界面布局约束、重负载健壮性、替换原文件、并发隔离、视频合并引擎、MKV 章节、校验阶梯、片段级重编码、视频裁剪、视频压制与硬件编码探测、按文件夹批量合并、输出命名避让、进度可达性等。
 
 更多实现细节与维护约定见 [AGENT.MD](AGENT.MD)。
 

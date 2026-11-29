@@ -89,6 +89,11 @@
                         <FontIcon Glyph="&#xE714;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="批量合并" Tag="batch">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="视频裁剪" Tag="trim">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8B9;" />
