@@ -308,10 +308,15 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="默认输出目录" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Grid.Column="1" Text="{x:Bind ViewModel.MergeOutputDir, Mode=TwoWay}"
+                                     IsEnabled="{x:Bind ViewModel.MergeFollowSourceDir, Mode=OneWay, Converter={StaticResource BoolNegate}}"
                                      PlaceholderText="留空则保存到第一个视频所在目录" />
                             <Button Grid.Column="2" Content="浏览…" Style="{StaticResource ToolbarButtonStyle}"
+                                    IsEnabled="{x:Bind ViewModel.MergeFollowSourceDir, Mode=OneWay, Converter={StaticResource BoolNegate}}"
                                     Command="{x:Bind ViewModel.ChooseMergeOutputDirCommand}" />
                         </Grid>
+                        <CheckBox Content="成品输出到源视频所在目录（推荐）"
+                                  IsChecked="{x:Bind ViewModel.MergeFollowSourceDir, Mode=TwoWay}"
+                                  ToolTipService.ToolTip="启用后，视频合并页的输出目录自动取列表首个视频所在目录；关闭后使用上方的固定目录。" />
                     </StackPanel>
                 </Border>
 

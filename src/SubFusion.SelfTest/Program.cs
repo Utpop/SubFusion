@@ -1928,6 +1928,33 @@ internal static class Program
               !mergePage.Contains("目标已存在时覆盖", StringComparison.Ordinal) &&
               mergePage.Contains("不覆盖", StringComparison.Ordinal));
 
+        // 输出目录默认跟随源视频所在目录。
+        // 「跟随」与「固定」必须只有一个生效，否则界面显示的目录与实际写入的目录会不一致。
+        Check("K1d 合并页提供「输出到源视频所在目录」开关",
+              mergePage.Contains("输出到源视频所在目录", StringComparison.Ordinal) &&
+              mergePage.Contains("FollowSourceDirectory, Mode=TwoWay", StringComparison.Ordinal));
+        Check("K1e 跟随开启时输出目录输入框只读（避免显示值与实际值不一致）",
+              mergePage.Contains("IsReadOnly=\"{x:Bind ViewModel.FollowSourceDirectory", StringComparison.Ordinal) &&
+              mergeVm.Contains("OutputDirectoryEditable", StringComparison.Ordinal) &&
+              mergeVm.Contains("OnFollowSourceDirectoryChanged", StringComparison.Ordinal) &&
+              mergeVm.Contains("ApplySourceDirectory", StringComparison.Ordinal),
+              "跟随目录时仍允许手改输入框，会出现改了却不生效");
+        Check("K1f 跟随目录在顺序变化后重新取（首段换了目录也要跟着换）",
+              mergeVm.Contains("if (FollowSourceDirectory) ApplySourceDirectory();", StringComparison.Ordinal) &&
+              mergeVm.Contains("private void ApplySourceDirectory()", StringComparison.Ordinal));
+        Check("K1g 手动选择输出目录会关闭跟随（明确的意图不被下一次排序覆盖）",
+              mergeVm.IndexOf("FollowSourceDirectory = false;", StringComparison.Ordinal) > 0);
+        // 输出目录改成源目录后，「不覆盖」这条变得更容易触发，回归线必须继续守住。
+        Check("K1h 输出到源目录时仍走同一套自动改名",
+              mergeEngine is not null &&
+              mergeEngine.Contains("OutputNaming.Unique", StringComparison.Ordinal) &&
+              mergeEngine.Contains("目标文件已存在，本次另存为", StringComparison.Ordinal),
+              "输出与源同目录时若退化成覆盖，会直接毁掉一份源素材");
+        Check("K1i 跟随源目录的默认值为开启，且不把算出来的目录存成用户偏好",
+              mergeVm.Contains("followSourceDirectory = true", StringComparison.Ordinal) &&
+              mergeVm.Contains("if (!FollowSourceDirectory && OutputDirectory.Length > 0)", StringComparison.Ordinal),
+              "把算出来的目录存成偏好，下次打开会指向上一批素材的位置");
+
         Check("K2 列表开启行内拖拽重排",
               mergePage.Contains(@"CanDragItems=""True""", StringComparison.Ordinal) &&
               mergePage.Contains(@"CanReorderItems=""True""", StringComparison.Ordinal));

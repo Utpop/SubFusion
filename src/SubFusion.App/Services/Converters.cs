@@ -49,6 +49,20 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 }
 
 /// <summary>
+/// bool → bool 取反。用于把「某开关开着」映射到「另一个控件应禁用」这类
+/// IsEnabled 绑定——IsEnabled 只接受 bool，把返回 Visibility 的转换器接上去
+/// 会在运行期抛类型转换异常。
+/// </summary>
+public sealed class BoolNegateConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language)
+        => !(value is bool b && b);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+        => !(value is bool b && b);
+}
+
+/// <summary>
 /// 任务状态 → 语义画刷。只映射到 Theme.xaml 的语义资源，
 /// 页面里不出现任何硬编码颜色，浅色/深色/高对比度都能正确切换。
 /// </summary>

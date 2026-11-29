@@ -238,6 +238,38 @@ public sealed partial class VideoMergeViewModel : ObservableObject
     [ObservableProperty] private string outputDirectory = "";
     [ObservableProperty] private string outputName = "";
 
+    /// <summary>
+    /// 输出目录是否跟随源视频所在目录。默认开启。
+    ///
+    /// 开启时输出目录由当前列表的**第一个**视频决定，并在列表顺序变化、首段被移除、
+    /// 或把某个无损组合设为当前内容后自动跟上。用户一旦手动选择过输出目录，
+    /// 就自动关闭跟随——那是明确的意图，不该被下一次排序覆盖掉。
+    /// </summary>
+    [ObservableProperty] private bool followSourceDirectory = true;
+
+    /// <summary>输出目录是否由「跟随源视频」算出来（此时输入框只读，避免误以为改了有用）。</summary>
+    partial void OnFollowSourceDirectoryChanged(bool value)
+    {
+        OnPropertyChanged(nameof(OutputDirectoryEditable));
+        if (_loading) return;
+        if (value) ApplySourceDirectory();
+    }
+
+    /// <summary>跟随源目录时输出目录不可手动编辑：两边同时可写会出现「显示的与实际用的不一致」。</summary>
+    public bool OutputDirectoryEditable => !FollowSourceDirectory;
+
+    /// <summary>把输出目录设为当前首段视频所在目录。没有输入时不做任何事。</summary>
+    private void ApplySourceDirectory()
+    {
+        if (Inputs.Count == 0) return;
+        string? dir;
+        try { dir = Path.GetDirectoryName(Inputs[0].Path); }
+        catch { dir = null; }
+        if (string.IsNullOrEmpty(dir)) return;
+        if (string.Equals(OutputDirectory, dir, StringComparison.OrdinalIgnoreCase)) return;
+        OutputDirectory = dir;
+    }
+
     /// <summary>输出容器为 mkv 时才允许章节（与 <see cref="VideoMergeOptions.ChaptersEnabled"/> 一致）。</summary>
     public bool ChaptersAvailable => string.Equals(Container, "mkv", StringComparison.OrdinalIgnoreCase);
     public bool ChaptersEnabled => ChaptersAvailable && AutoChapters;
@@ -483,7 +515,10 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         _loading = false;
         OnPropertyChanged(nameof(ChaptersAvailable));
         OnPropertyChanged(nameof(ChaptersEnabled));
+        FollowSourceDirectory = _settings.MergeFollowSourceDir;
         if (OutputDirectory.Length == 0) OutputDirectory = _settings.MergeOutputDir;
+        // 已开着跟随源目录时，输出目录应由当前首段决定，而不是上一次留下的固定目录。
+        if (FollowSourceDirectory) ApplySourceDirectory();
         SyncOutputExtension();
     }
 
@@ -502,7 +537,11 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         _settings.MergePartialReencode = PartialReencode;
         _settings.MergeAutoFallback = AutoFallbackOnFailure;
         _settings.MergeSalvage = SalvageTruncatedInputs;
-        if (OutputDirectory.Length > 0) _settings.MergeOutputDir = OutputDirectory;
+        _settings.MergeFollowSourceDir = FollowSourceDirectory;
+        // 跟随源目录时输出目录是「算出来的」，不能当成用户偏好存下来：
+        // 否则下次打开程序会把这一次素材所在的目录当成默认输出位置。
+        if (!FollowSourceDirectory && OutputDirectory.Length > 0)
+            _settings.MergeOutputDir = OutputDirectory;
     }
 
     #endregion
@@ -559,7 +598,10 @@ public sealed partial class VideoMergeViewModel : ObservableObject
             return;
         }
 
-        if (OutputDirectory.Length == 0)
+        // 跟随源目录时不只看「原来为空」：换了一批素材就该换目录，
+        // 否则第二批视频会被合进上一批所在的目录。
+        if (FollowSourceDirectory) ApplySourceDirectory();
+        else if (OutputDirectory.Length == 0)
         {
             string? dir = Path.GetDirectoryName(added[0].Path);
             if (!string.IsNullOrEmpty(dir)) OutputDirectory = dir;
@@ -594,6 +636,8 @@ public sealed partial class VideoMergeViewModel : ObservableObject
             int current = Inputs.IndexOf(ordered[target]);
             if (current != target) Inputs.Move(current, target);
         }
+        // 排序可能换掉首段，跟随源目录时输出目录要跟着走。
+        if (FollowSourceDirectory) ApplySourceDirectory();
     }
 
     [RelayCommand]
@@ -890,6 +934,7 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         Inputs.Clear();
         foreach (MergeInputViewModel item in keep) Inputs.Add(item);
         _selected.Clear();
+        if (FollowSourceDirectory) ApplySourceDirectory();
         if (!_outputNameUserEdited) SetOutputName(SuggestOutputName(), userEdit: false);
         SyncOutputExtension();
         _ = RefreshAnalysisAsync();
@@ -977,6 +1022,8 @@ public sealed partial class VideoMergeViewModel : ObservableObject
     public void OnInputOrderChanged()
     {
         if (IsRunning) return;
+        // 首段变了，跟随源目录时的输出目录也必须跟上；否则会写到上一段所在的目录。
+        if (FollowSourceDirectory) ApplySourceDirectory();
         // 用户没有手动改过名字时，让输出名跟上新的首段，避免名字与顺序脱节。
         if (!_outputNameUserEdited) SetOutputName(SuggestOutputName(), userEdit: false);
         SyncOutputExtension();
@@ -1001,6 +1048,8 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         if (IsRunning) return;
         foreach (MergeInputViewModel item in _selected.ToList()) Inputs.Remove(item);
         _selected.Clear();
+        // 删掉的可能正是首段：跟随源目录时必须重新取目录。
+        if (FollowSourceDirectory) ApplySourceDirectory();
         _ = RefreshAnalysisAsync();
     }
 
@@ -1073,6 +1122,7 @@ public sealed partial class VideoMergeViewModel : ObservableObject
             if (!kept.Contains(Inputs[i].Path)) Inputs.RemoveAt(i);
         _selected.Clear();
         GroupSummary = "";
+        if (FollowSourceDirectory) ApplySourceDirectory();
         _ = RefreshAnalysisAsync();
     }
 
@@ -1188,6 +1238,8 @@ public sealed partial class VideoMergeViewModel : ObservableObject
     {
         string? folder = await _ui.PickFolderAsync("选择输出目录");
         if (string.IsNullOrEmpty(folder)) return;
+        // 手动选目录是一次明确意图：关掉跟随，否则下一次排序会把选择覆盖掉。
+        FollowSourceDirectory = false;
         OutputDirectory = folder;
         if (OutputName.Length == 0) SetOutputName(SuggestOutputName(), userEdit: false);
     }
@@ -1199,6 +1251,7 @@ public sealed partial class VideoMergeViewModel : ObservableObject
                                                     ChaptersAvailable ? ".mkv" : ".mp4",
                                                     OutputDirectory);
         if (string.IsNullOrEmpty(path)) return;
+        FollowSourceDirectory = false;
         OutputDirectory = Path.GetDirectoryName(path) ?? OutputDirectory;
         OutputName = Path.GetFileName(path);
     }

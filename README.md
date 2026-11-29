@@ -42,7 +42,8 @@ SubFusion 是一款 Windows x64 桌面工具，用于处理本地视频与字幕
 | 自动章节 | MKV 输出时每段生成一章，标题取自文件名且可自定义；时间轴按成品实际时长归一化，经 ffmetadata 与 `-map_chapters` 写入，全程不触发重编码 |
 | 无损组合识别 | 自动分析输入中可直接无损拼接的组合，并可将各组合移动至独立文件夹，便于逐个检查 |
 | 截断素材处理 | 输入文件尾部数据缺失时，可仅保留可读取部分继续合并，并在结果中说明缺失时长 |
-| 安全落盘 | 校验通过后才移动至最终路径；失败不残留半成品 |
+| 输出位置 | 默认输出到源视频所在目录（跟随列表首个视频，顺序变化时自动跟随）；也可关闭跟随、指定固定目录 |
+| 安全落盘 | 校验通过后才移动至最终路径；失败不残留半成品；目标已存在时自动改名，绝不覆盖 |
 
 ### 1.2.1 批量合并
 
@@ -212,7 +213,7 @@ SubFusion/
 | 外观 | `theme`（system / light / dark） |
 | 媒体工具 | `ffmpeg`、`ffprobe` |
 | 字幕合并 | `container`、`mode`、`vcodec`、`acodec`、`crf`、`preset`、`workers`、`suffix`、`outdir`、`sync_outdir`、`keep_existing_subs`、`keep_metadata`、`convert_encoding`、`hard_multi`、`verify`、`replace_source`、`overwrite`、`threshold`、`recursive` |
-| 视频合并 | `merge_container`、`merge_allow_reencode`、`merge_codec`、`merge_crf`、`merge_preset`、`merge_fit`、`merge_audio`、`merge_chapters`、`merge_verify`、`merge_delete_source`、`merge_partial_reencode`、`merge_auto_fallback`、`merge_salvage`、`merge_outdir` |
+| 视频合并 | `merge_container`、`merge_allow_reencode`、`merge_codec`、`merge_crf`、`merge_preset`、`merge_fit`、`merge_audio`、`merge_chapters`、`merge_verify`、`merge_delete_source`、`merge_partial_reencode`、`merge_auto_fallback`、`merge_salvage`、`merge_outdir`、`merge_follow_source_dir` |
 | 批量合并 | `batch_container`、`batch_codec`、`batch_crf`、`batch_preset`、`batch_allow_reencode`、`batch_verify`、`batch_delete_source` |
 | 视频裁剪 | `trim_container`、`trim_mode`、`trim_rotation`、`trim_codec`、`trim_crf`、`trim_preset`、`trim_verify`、`trim_outdir` |
 | 视频压制 | `compress_container`、`compress_codec`、`compress_encoder`、`compress_backend`、`compress_hw_quality`、`compress_quality`、`compress_rate_control`、`compress_bitrate`、`compress_preset`、`compress_resize`、`compress_long_edge`、`compress_fps`、`compress_reencode_audio`、`compress_audio_bitrate`、`compress_hw_decode`、`compress_verify`、`compress_outdir` |
@@ -235,8 +236,8 @@ SubFusion/
 ## 七、验证状态
 
 - `dotnet build SubFusion.sln -c Release`：**0 警告，0 错误**
-- `SubFusion.SelfTest --skip-e2e`：**701 项通过，0 失败**
-- 完整自检（含真实 ffmpeg 端到端）：**715 项通过，0 失败**
+- `SubFusion.SelfTest --skip-e2e`：**707 项通过，0 失败**
+- 完整自检（含真实 ffmpeg 端到端）：**721 项通过，0 失败**
 
 自检覆盖范围包括：与 Python 版逐项等价性比对、真实编码与合并端到端验证、界面布局约束、重负载健壮性、替换原文件、并发隔离、视频合并引擎、MKV 章节、校验阶梯、片段级重编码、视频裁剪、视频压制与硬件编码探测、按文件夹批量合并、输出命名避让、进度可达性等。
 

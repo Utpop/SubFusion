@@ -278,6 +278,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         set { if (_settings.MergeOutputDir == value) return; _settings.MergeOutputDir = value; OnPropertyChanged(); SaveAndNotify(); }
     }
 
+    /// <summary>视频合并的成品默认输出到源视频所在目录（默认开启）。</summary>
+    public bool MergeFollowSourceDir
+    {
+        get => _settings.MergeFollowSourceDir;
+        set
+        {
+            if (_settings.MergeFollowSourceDir == value) return;
+            _settings.MergeFollowSourceDir = value;
+            OnPropertyChanged();
+            SaveAndNotify();
+        }
+    }
+
     #endregion
 
     #region 工具状态展示

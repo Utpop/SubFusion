@@ -332,10 +332,16 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBox Text="{x:Bind ViewModel.OutputDirectory, Mode=TwoWay}"
+                                         IsReadOnly="{x:Bind ViewModel.FollowSourceDirectory, Mode=OneWay}"
                                          PlaceholderText="选择输出目录" />
                                 <Button Grid.Column="1" Content="浏览" Style="{StaticResource ToolbarButtonStyle}"
                                         Command="{x:Bind ViewModel.ChooseOutputDirectoryCommand}" />
                             </Grid>
+                            <CheckBox Content="输出到源视频所在目录"
+                                      IsChecked="{x:Bind ViewModel.FollowSourceDirectory, Mode=TwoWay}"
+                                      ToolTipService.ToolTip="启用时，输出目录自动取列表中第一个视频所在的目录，并在顺序变化时跟随；手动选择输出目录将自动关闭此项。" />
+                            <TextBlock Style="{StaticResource CaptionStyle}"
+                                       Text="启用「输出到源视频所在目录」时，输出目录随列表首个视频所在目录自动变化；关闭后可自行指定固定目录。" />
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock Text="文件名" Style="{StaticResource FieldLabelStyle}" />

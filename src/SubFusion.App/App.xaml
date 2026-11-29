@@ -28,6 +28,8 @@
             <converters:TechLabelConverter x:Key="TechLabel" />
             <!-- 完整路径 → 文件名（候选字幕列表）。缺了它对话框一渲染就 XamlParseFailed 崩溃。 -->
             <converters:FileNameConverter x:Key="FileName" />
+            <!-- bool 取反：把「跟随源目录开着」接到「固定目录输入框应禁用」 -->
+            <converters:BoolNegateConverter x:Key="BoolNegate" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

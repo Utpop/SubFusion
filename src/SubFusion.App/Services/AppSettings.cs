@@ -147,6 +147,10 @@ public sealed class AppSettings
     public bool MergeVerify { get => _mergeVerify; set => SetValue(ref _mergeVerify, value); }
     private string _mergeOutputDir = "";
     public string MergeOutputDir { get => _mergeOutputDir; set => SetValue(ref _mergeOutputDir, value); }
+    // 默认开启：成品与源视频放在同一目录，是绝大多数人的实际习惯。
+    // 关闭后才使用上面的固定输出目录。
+    private bool _mergeFollowSourceDir = true;
+    public bool MergeFollowSourceDir { get => _mergeFollowSourceDir; set => SetValue(ref _mergeFollowSourceDir, value); }
     // 默认开启：截断的素材（下载中断/录制崩溃）保留可读部分，而不是让整批合并失败。
     private bool _mergeSalvage = true;
     public bool MergeSalvage { get => _mergeSalvage; set => SetValue(ref _mergeSalvage, value); }
@@ -297,6 +301,7 @@ public sealed class AppSettings
             MergeAutoFallback = Bool("merge_auto_fallback", false);
             MergeSalvage = Bool("merge_salvage", true);
             MergeOutputDir = Read("merge_outdir") ?? "";
+            MergeFollowSourceDir = Bool("merge_follow_source_dir", true);
 
             BatchContainer = OneOf(Read("batch_container"), "mkv", "mkv", "mp4");
             BatchCodec = OneOf(Read("batch_codec"), "", "", "libx264", "libx265");
@@ -397,6 +402,7 @@ public sealed class AppSettings
                 _config.Set("merge_auto_fallback", MergeAutoFallback);
                 _config.Set("merge_salvage", MergeSalvage);
                 _config.Set("merge_outdir", MergeOutputDir);
+                _config.Set("merge_follow_source_dir", MergeFollowSourceDir);
 
                 _config.Set("batch_container", BatchContainer);
                 _config.Set("batch_codec", BatchCodec);
