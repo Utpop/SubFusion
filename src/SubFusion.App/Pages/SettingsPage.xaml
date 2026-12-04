@@ -182,9 +182,12 @@
                                      PlaceholderText="例如 _sub" />
 
                             <TextBlock Grid.Row="4" Text="字幕匹配严格度" Style="{StaticResource FieldLabelStyle}" />
-                            <NumberBox Grid.Row="4" Grid.Column="1" Minimum="0.4" Maximum="1.0" SmallChange="0.02"
-                                       SpinButtonPlacementMode="Compact"
-                                       Value="{x:Bind ViewModel.Threshold, Mode=TwoWay}" />
+                            <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch"
+                                      SelectedItem="{x:Bind ViewModel.MatchStrictness, Mode=TwoWay}">
+                                <x:String>严格</x:String>
+                                <x:String>标准</x:String>
+                                <x:String>宽松</x:String>
+                            </ComboBox>
                         </Grid>
 
                         <StackPanel Spacing="2">

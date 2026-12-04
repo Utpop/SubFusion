@@ -212,6 +212,33 @@ public sealed partial class SettingsViewModel : ObservableObject
         set { if (Math.Abs(_settings.Threshold - value) < 0.001) return; _settings.Threshold = value; OnPropertyChanged(); SaveAndNotify(); }
     }
 
+    /// <summary>匹配严格度：严格 / 标准 / 宽松。取代原来那个 0.4–1.0 的裸浮点阈值。</summary>
+    public string MatchStrictness
+    {
+        get => _settings.MatchStrictness;
+        set
+        {
+            string next = string.IsNullOrWhiteSpace(value) ? "标准" : value;
+            if (string.Equals(_settings.MatchStrictness, next, StringComparison.Ordinal)) return;
+            _settings.MatchStrictness = next;
+            OnPropertyChanged();
+            SaveAndNotify();
+        }
+    }
+
+    /// <summary>是否使用结构化（v2）匹配引擎。</summary>
+    public bool MatchEngineV2
+    {
+        get => _settings.MatchEngineV2;
+        set
+        {
+            if (_settings.MatchEngineV2 == value) return;
+            _settings.MatchEngineV2 = value;
+            OnPropertyChanged();
+            SaveAndNotify();
+        }
+    }
+
     public bool Recursive
     {
         get => _settings.Recursive;
@@ -398,6 +425,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.ReplaceSource = false;
         _settings.Overwrite = true;
         _settings.Threshold = Constants.DefaultThreshold;
+        _settings.MatchEngineV2 = true;
+        _settings.MatchStrictness = "标准";
         _settings.Recursive = true;
         _settings.MergeContainer = "mkv";
         _settings.MergeAllowReencode = true;

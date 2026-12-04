@@ -109,6 +109,17 @@ public sealed class AppSettings
     public bool Overwrite { get => _overwrite; set => SetValue(ref _overwrite, value); }
     private double _threshold = Constants.DefaultThreshold;
     public double Threshold { get => _threshold; set => SetValue(ref _threshold, value); }
+
+    /// <summary>
+    /// 是否使用 v2 匹配引擎（结构化解析 + 证据打分 + 间隔分档）。
+    /// 保留开关而不是直接替换：旧引擎的行为已经过大量真实目录验证，出问题要能一键回退。
+    /// </summary>
+    private bool _matchEngineV2 = true;
+    public bool MatchEngineV2 { get => _matchEngineV2; set => SetValue(ref _matchEngineV2, value); }
+
+    /// <summary>匹配严格度：严格 / 标准 / 宽松。取代原来的裸浮点阈值。</summary>
+    private string _matchStrictness = "标准";
+    public string MatchStrictness { get => _matchStrictness; set => SetValue(ref _matchStrictness, value); }
     private bool _recursive = true;
     public bool Recursive { get => _recursive; set => SetValue(ref _recursive, value); }
 
@@ -284,6 +295,8 @@ public sealed class AppSettings
             ReplaceSource = Bool("replace_source", false);
             Overwrite = Bool("overwrite", true);
             Threshold = Number(Read("threshold"), Constants.DefaultThreshold);
+            MatchEngineV2 = Bool("match_engine_v2", true);
+            MatchStrictness = OneOf(Read("match_strictness"), "标准", "严格", "标准", "宽松");
             Recursive = Bool("recursive", true);
 
             MergeContainer = OneOf(Read("merge_container"), "mkv", "mkv", "mp4");
@@ -386,6 +399,8 @@ public sealed class AppSettings
                 _config.Set("replace_source", ReplaceSource);
                 _config.Set("overwrite", Overwrite);
                 _config.Set("threshold", Threshold.ToString("0.##", CultureInfo.InvariantCulture));
+                _config.Set("match_engine_v2", MatchEngineV2);
+                _config.Set("match_strictness", MatchStrictness);
                 _config.Set("recursive", Recursive);
 
                 _config.Set("merge_container", MergeContainer);

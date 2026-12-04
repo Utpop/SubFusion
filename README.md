@@ -21,7 +21,8 @@ SubFusion 是一款 Windows x64 桌面工具，用于处理本地视频与字幕
 | --- | --- |
 | 输出容器 | MKV、MP4，或与源文件保持一致 |
 | 字幕形式 | 软字幕（内挂多轨）与硬字幕（烧录至画面）；硬字幕可选择叠加全部字幕或仅第一条 |
-| 自动匹配 | 依据标题相似度、集数与语言标记综合打分，阈值可调（默认 0.72）；同目录下多语言字幕可同时挂载；匹配结果支持手动调整 |
+| 自动匹配 | 先把文件名解析成结构化属性（季集号、片源、分辨率、编码、发布组、语言集合、年份、目录先验），再用「证据点」逐项累加打分；季号/集号/年份冲突直接否决；分数够但优势不明显时降级为「疑似匹配」让用户确认，不自动挂载；时长探测回来后再复核一次，明显不匹配的自动撤销；同目录下多语言字幕可同时挂载；匹配结果支持手动调整 |
+| 匹配严格度 | 严格 / 标准 / 宽松三档（取代原来的 0.4–1.0 裸浮点阈值），可切换回 1.x 的相似度引擎 |
 | 字幕编码 | 自动识别并转换为 UTF-8，支持 GB18030、Big5、Shift-JIS、UTF-16 等编码；MKV 保留 ASS 特效，MP4 自动转为 `mov_text` |
 | 多轨设置 | 每条字幕轨可单独设置语言、轨道名、是否默认轨、是否强制显示及排列顺序 |
 | 批量与并发 | 支持文件夹递归添加（可关闭，默认跳过隐藏子目录）；探测阶段使用有界并发（4 线程）；任务失败相互隔离 |
@@ -212,7 +213,7 @@ SubFusion/
 | --- | --- |
 | 外观 | `theme`（system / light / dark） |
 | 媒体工具 | `ffmpeg`、`ffprobe` |
-| 字幕合并 | `container`、`mode`、`vcodec`、`acodec`、`crf`、`preset`、`workers`、`suffix`、`outdir`、`sync_outdir`、`keep_existing_subs`、`keep_metadata`、`convert_encoding`、`hard_multi`、`verify`、`replace_source`、`overwrite`、`threshold`、`recursive` |
+| 字幕合并 | `container`、`mode`、`vcodec`、`acodec`、`crf`、`preset`、`workers`、`suffix`、`outdir`、`sync_outdir`、`keep_existing_subs`、`keep_metadata`、`convert_encoding`、`hard_multi`、`verify`、`replace_source`、`overwrite`、`threshold`、`match_engine_v2`、`match_strictness`、`recursive` |
 | 视频合并 | `merge_container`、`merge_allow_reencode`、`merge_codec`、`merge_crf`、`merge_preset`、`merge_fit`、`merge_audio`、`merge_chapters`、`merge_verify`、`merge_delete_source`、`merge_partial_reencode`、`merge_auto_fallback`、`merge_salvage`、`merge_outdir`、`merge_follow_source_dir` |
 | 批量合并 | `batch_container`、`batch_codec`、`batch_crf`、`batch_preset`、`batch_allow_reencode`、`batch_verify`、`batch_delete_source` |
 | 视频裁剪 | `trim_container`、`trim_mode`、`trim_rotation`、`trim_codec`、`trim_crf`、`trim_preset`、`trim_verify`、`trim_outdir` |
@@ -236,8 +237,8 @@ SubFusion/
 ## 七、验证状态
 
 - `dotnet build SubFusion.sln -c Release`：**0 警告，0 错误**
-- `SubFusion.SelfTest --skip-e2e`：**707 项通过，0 失败**
-- 完整自检（含真实 ffmpeg 端到端）：**721 项通过，0 失败**
+- `SubFusion.SelfTest --skip-e2e`：**779 项通过，0 失败**
+- 完整自检（含真实 ffmpeg 端到端）：**793 项通过，0 失败**
 
 自检覆盖范围包括：与 Python 版逐项等价性比对、真实编码与合并端到端验证、界面布局约束、重负载健壮性、替换原文件、并发隔离、视频合并引擎、MKV 章节、校验阶梯、片段级重编码、视频裁剪、视频压制与硬件编码探测、按文件夹批量合并、输出命名避让、进度可达性等。
 

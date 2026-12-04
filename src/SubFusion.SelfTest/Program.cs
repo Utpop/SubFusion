@@ -18,7 +18,7 @@ namespace SubFusion.SelfTest;
 ///  B) 用本机 ffmpeg 做真实端到端合并（软字幕 / 硬字幕 / GBK 转码 / 输出校验）。
 /// 退出码 0 表示全部通过。
 /// </summary>
-internal static class Program
+internal static partial class Program
 {
     private static int _passed;
     private static readonly List<string> Failures = new();
@@ -113,6 +113,10 @@ internal static class Program
         await CheckCompressAsync();
         Console.WriteLine("=== U. 批量合并（按文件夹扫描 / 逐个执行 / 命名与跳过）");
         await CheckBatchMergeAsync();
+        Console.WriteLine("=== V. 字幕匹配 v2（结构化解析 / 证据打分 / 间隔分档）");
+        CheckSubtitleMatchV2();
+        Console.WriteLine("=== W. 匹配设置接线（严格度 / 引擎开关 / 疑似匹配区） ===");
+        CheckMatchSettingsWiring();
 
         Console.WriteLine();
         Console.WriteLine($"通过：{_passed} 项，失败：{Failures.Count} 项");

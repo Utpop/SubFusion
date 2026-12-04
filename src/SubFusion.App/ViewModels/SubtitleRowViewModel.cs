@@ -72,6 +72,21 @@ public sealed partial class SubtitleRowViewModel : ObservableObject
         _ => "\uE823",
     };
 
+    /// <summary>
+    /// 证据摘要：把「为什么挂上」投影成一行文字。
+    /// 空串表示没有证据可展示（例如用户手动挂载的字幕）。
+    /// </summary>
+    public string EvidenceText
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(Model.MatchSummary)) return "";
+            return Model.MatchSummary;
+        }
+    }
+
+    public bool HasEvidence => !string.IsNullOrEmpty(Model.MatchSummary);
+
     public void Refresh()
     {
         OnPropertyChanged(nameof(Name));
@@ -83,6 +98,8 @@ public sealed partial class SubtitleRowViewModel : ObservableObject
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(Progress));
         OnPropertyChanged(nameof(OutputName));
+        OnPropertyChanged(nameof(EvidenceText));
+        OnPropertyChanged(nameof(HasEvidence));
         OnPropertyChanged(nameof(StateTag));
         OnPropertyChanged(nameof(StateGlyph));
     }

@@ -78,7 +78,13 @@ SubFusion/
     │       ├── FileCollector.cs      #     文件/文件夹收集、去重、跳过隐藏子目录、排序
     │       ├── NameNormalizer.cs     #     文件名规范化/切分/语言识别
     │       ├── SequenceMatcher.cs    #     Python difflib.SequenceMatcher.ratio() 等价移植
-    │       ├── SubtitleMatcher.cs    #     字幕匹配打分（标题×0.85 + 词重合×0.15、集数/目录约束）
+    │       ├── SubtitleMatcher.cs    #     字幕匹配打分（1.x 加权相似度；MatchV2/MatchAuto 转发到 Matching 命名空间）
+│   ├── Matching/                 #   字幕匹配 v2：结构化解析 + 证据打分 + 间隔分档
+│       ├── MediaName.cs          #     结构化文件名特征（季集/片源/编码/语言集合/年份/目录先验）
+│       ├── MediaNameParser.cs    #     文件名 → MediaName
+│       ├── MatchEvidence.cs      #     证据项 / 否决理由 / 置信档 / 分档参数
+│       ├── SubtitleMatchEngine.cs#     硬门 → 证据打分 → 间隔分档 → 占槽分配
+│       ├── SubtitleDuration.cs   #     文本字幕时长（独立于文件名的内容指纹）
     │       ├── EncodingService.cs    #     编码检测/转 UTF-8 缓存/ASS [Script Info] 修复/硬字幕副本
     │       ├── MediaProbe.cs         #     字幕侧 ffprobe 探测（probe_streams / probe_subtitle / probe_many）
     │       ├── CommandBuilder.cs     #     字幕侧输出路径与 ffmpeg 命令、plan
@@ -364,7 +370,7 @@ $env:TMP = $tmp; $env:TEMP = $tmp
 
 ## 6. 测试
 
-`SelfTest` 是唯一测试入口。完整模式 **721 项断言**全部通过（`--skip-e2e` 跳过 B 组真实编码，**707 项**）。
+`SelfTest` 是唯一测试入口。完整模式 **793 项断言**全部通过（`--skip-e2e` 跳过 B 组真实编码，**779 项**）。
 
 | 分组 | 内容 |
 | --- | --- |
@@ -538,7 +544,8 @@ dotnet msbuild src/SubFusion.App/SubFusion.App.csproj -t:ComputeFilesToPublish `
   `sourceIsPresent`（是否删源）是**两个独立判断**。源 mp4 + 输出 mkv 时结果直接写在最终路径，
   但原 mp4 仍必须删除——曾用一个 `samePath` 同时表达两件事，导致原视频永远留着。
   E 组有专门的 `替换（mp4→mkv）` 用例守住这条。
-- **改字幕匹配**：只动 `NameNormalizer.Analyze` / `SubtitleMatcher.Score`；旧接口
+- **改字幕匹配**：v2 改动只进 `Matching` 命名空间，旧 `SubtitleMatcher.Match` 一行不动（它是回退路径）；
+  语料回归在 `SelfTest/MatchingTests.cs` 的 V/W 组，新增场景优先加在那里。旧接口
   `Normalize/Tokenize/Similarity` 供 A 组冻结基准使用，不要改语义。
 - **改字幕 ffmpeg 命令**：`CommandBuilder.BuildCommand` 的输出路径必须是命令最后一个参数；
   `plan` 决定 `OutputVerifier` 的预期；改了要同步 B/E 组断言。

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using SubFusion.App.Services;
 using SubFusion.Core;
 using SubFusion.Core.Models;
+using SubFusion.Core.Matching;
 using SubFusion.Core.Services;
 
 namespace SubFusion.App.ViewModels;
@@ -47,6 +48,7 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
     private bool _capsChecked;
     private string _syncSourceDir = "";
     private long _probeGeneration;
+    private int _recheckPending;
     private readonly HashSet<CancellationTokenSource> _probeSources = new();
     private CancellationTokenSource? _cancel;
     private CancellationTokenSource? _runLinked; // links _cancel + record.Cancellation
@@ -96,6 +98,18 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
     [ObservableProperty] private bool convertEncoding = true;
     [ObservableProperty] private bool recursive = true;
     [ObservableProperty] private double threshold = Constants.DefaultThreshold;
+    [ObservableProperty] private bool matchEngineV2 = true;
+    [ObservableProperty] private string matchStrictness = "标准";
+
+    /// <summary>疑似匹配（证据够但不足以自动挂载）。</summary>
+    public ObservableCollection<SuggestionRowViewModel> Suggestions { get; } = new();
+
+    public bool HasSuggestions => Suggestions.Count > 0;
+
+    private IReadOnlyDictionary<(string Subtitle, string Video), MatchEvidence> _lastEvidence =
+        new Dictionary<(string, string), MatchEvidence>();
+
+    private readonly Dictionary<string, List<string>> _lastMapping = new(StringComparer.Ordinal);
     [ObservableProperty] private bool hardMulti = true;
 
     [ObservableProperty] private string statusText = "就绪";
@@ -126,6 +140,22 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
         UpdateHint();
     }
     partial void OnVcodecChanged(string value) { if (!_loading) UpdateHint(); }
+
+    /// <summary>
+    /// 改严格度或引擎后立刻重算：用户调档位就是想马上看到结果变化，
+    /// 要求他再点一次「重新匹配」是多余的。
+    /// </summary>
+    partial void OnMatchStrictnessChanged(string value)
+    {
+        if (_loading || IsRunning) return;
+        if (_videos.Count > 0 || _subs.Count > 0) Rematch();
+    }
+
+    partial void OnMatchEngineV2Changed(bool value)
+    {
+        if (_loading || IsRunning) return;
+        if (_videos.Count > 0 || _subs.Count > 0) Rematch();
+    }
 
     partial void OnSyncOutputDirChanged(bool value)
     {
@@ -158,6 +188,8 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
         ConvertEncoding = _settings.ConvertEncoding;
         Recursive = _settings.Recursive;
         Threshold = _settings.Threshold;
+        MatchEngineV2 = _settings.MatchEngineV2;
+        MatchStrictness = _settings.MatchStrictness;
         HardMulti = _settings.HardMulti;
         _loading = false;
         // 重新加载设置后，输出目录同步的基准失效，重置以便下次添加文件时重新同步。
@@ -187,6 +219,8 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
         _settings.ConvertEncoding = ConvertEncoding;
         _settings.Recursive = Recursive;
         _settings.Threshold = Threshold;
+        _settings.MatchEngineV2 = MatchEngineV2;
+        _settings.MatchStrictness = MatchStrictness;
         _settings.HardMulti = HardMulti;
     }
 
@@ -359,7 +393,14 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
             Threshold = threshold;
         }
 
-        MatchResult matched = SubtitleMatcher.Match(_videos, _subs, threshold);
+        // v2 引擎需要字幕时长作为独立证据（文件名可以骗人，时长不行）。
+        // 这里同步读一遍：文本字幕很小，解析成本接近零；图形字幕返回 null，不参与打分。
+        IReadOnlyDictionary<string, double> subDurations =
+            MatchEngineV2 ? SubtitleDuration.ReadMany(_subs) : new Dictionary<string, double>();
+
+        MatchResult matched = MatchEngineV2
+            ? SubtitleMatcher.MatchV2(_videos, _subs, Policy(), false, VideoDurations(), subDurations)
+            : SubtitleMatcher.Match(_videos, _subs, threshold);
         var oldByVideo = new Dictionary<string, Job>(StringComparer.Ordinal);
         foreach (Job job in _jobs) oldByVideo[job.Video] = job;
 
@@ -397,6 +438,13 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
                 for (int i = 0; i < job.Subs.Count; i++) job.Subs[i].Default = i == 0;
             }
 
+            // 证据摘要：把「为什么挂上」记在任务上，界面用它回答用户的疑问。
+            job.MatchSummary = autoPaths.Count == 0
+                ? ""
+                : string.Join("；", autoPaths.Take(2)
+                    .Select(p => matched.Explain(p, video)?.Summary ?? "")
+                    .Where(s => s.Length > 0));
+
             _jobs.Add(job);
             var row = new SubtitleRowViewModel(job);
             _rows[uid] = row;
@@ -414,8 +462,75 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
                 (matched.FuzzyMatches.Count > 5 ? " 等" : ""));
         if (matched.Unmatched.Count > 0 && _videos.Count > 0)
             Log($"未匹配的字幕 {matched.Unmatched.Count} 个（可在列表里右键手动指定）");
+        // 疑似匹配：引擎认为可能对、但证据不足以自动挂载的，列出来让用户一键确认。
+        Suggestions.Clear();
+        foreach (SubtitleAssignment s in matched.SuggestedMatches)
+            Suggestions.Add(new SuggestionRowViewModel(s, AcceptSuggestion, IgnoreSuggestion));
+        OnPropertyChanged(nameof(HasSuggestions));
+
         NotifyRowsChanged();
         _ = ProbeJobsAsync();
+    }
+
+    /// <summary>当前严格度对应的分档参数。</summary>
+    private MatchPolicy Policy() => MatchStrictness switch
+    {
+        "严格" => MatchPolicy.Strict,
+        "宽松" => MatchPolicy.Loose,
+        _ => MatchPolicy.Standard,
+    };
+
+    /// <summary>已探测到的视频时长；未探测的项不出现，因此不参与打分。</summary>
+    private IReadOnlyDictionary<string, double> VideoDurations()
+    {
+        var map = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (Job job in _jobs)
+            if (job.Duration is double d && d > 0) map[job.Video] = d;
+        return map;
+    }
+
+    /// <summary>把一条疑似匹配提升为正式挂载。</summary>
+    [RelayCommand]
+    private void AcceptSuggestion(SuggestionRowViewModel? row)
+    {
+        if (row is null || IsRunning) return;
+        SubtitleRowViewModel? target = _rows.Values
+            .FirstOrDefault(r => string.Equals(r.Model.Video, row.VideoPath, StringComparison.Ordinal));
+        if (target is null)
+        {
+            // 视频已不在列表里（用户删掉了），这条建议失效
+            Suggestions.Remove(row);
+            OnPropertyChanged(nameof(HasSuggestions));
+            return;
+        }
+
+        Job job = target.Model;
+        if (job.Subs.Any(t => string.Equals(t.Path, row.SubtitlePath, StringComparison.Ordinal)))
+        {
+            Suggestions.Remove(row);
+            OnPropertyChanged(nameof(HasSuggestions));
+            return;
+        }
+
+        SubTrack track = MakeTrack(row.SubtitlePath);
+        track.Default = job.Subs.Count == 0;
+        job.Subs.Add(track);
+        job.UserEdited = true;                 // 用户确认过的挂载不能被下一次自动匹配冲掉
+        job.MatchSummary = row.Summary;
+        target.Refresh();
+        Suggestions.Remove(row);
+        OnPropertyChanged(nameof(HasSuggestions));
+        Log($"已确认：{row.SubtitleName} → {row.VideoName}");
+        UpdateCountText();
+    }
+
+    /// <summary>忽略一条疑似匹配：不再提示，也不挂载。</summary>
+    [RelayCommand]
+    private void IgnoreSuggestion(SuggestionRowViewModel? row)
+    {
+        if (row is null) return;
+        Suggestions.Remove(row);
+        OnPropertyChanged(nameof(HasSuggestions));
     }
 
     private string BuildSummary(int matchedCount)
@@ -508,6 +623,59 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
         job.Info = info;
         job.Duration = info.Duration ?? job.Duration;
         row.Refresh();
+        _ = RecheckDurationsAsync();
+    }
+
+    /// <summary>
+    /// 时长复核：名称匹配先出结果、先上屏，等 ffprobe 回来再回头检查一遍。
+    ///
+    /// 为什么要复核：文件名可以骗人（同一集的两个版本、改名过的字幕），时长不行。
+    /// 一份 42 分钟的字幕挂到 52 分钟的视频上，几乎必然是错的。
+    ///
+    /// 只在「差超过阈值」时撤销，避免刚挂上又掉下来的观感问题。
+    /// </summary>
+    private async Task RecheckDurationsAsync()
+    {
+        if (!MatchEngineV2 || _jobs.Count == 0) return;
+        if (Interlocked.Exchange(ref _recheckPending, 1) == 1) return;   // 合并同一批探测的多次回调
+        try
+        {
+            await Task.Delay(300);                                       // 等这一批探测基本结束
+            IReadOnlyDictionary<string, double> videoDurations = VideoDurations();
+            if (videoDurations.Count == 0) return;
+            IReadOnlyDictionary<string, double> subDurations = SubtitleDuration.ReadMany(_subs);
+            if (subDurations.Count == 0) return;
+
+            int revoked = 0;
+            foreach (Job job in _jobs)
+            {
+                if (!videoDurations.TryGetValue(job.Video, out double vd)) continue;
+                var kept = new List<SubTrack>();
+                foreach (SubTrack track in job.Subs)
+                {
+                    if (!subDurations.TryGetValue(track.Path, out double sd)) { kept.Add(track); continue; }
+                    if (Math.Abs(sd - vd) <= 120) { kept.Add(track); continue; }
+                    revoked++;
+                    Log($"[撤销] {job.Name}：字幕 {track.Name} 时长 {Formatting.FormatDuration(sd)} " +
+                        $"与视频 {Formatting.FormatDuration(vd)} 相差过大，已取消挂载");
+                }
+                if (kept.Count != job.Subs.Count)
+                {
+                    job.Subs = kept;
+                    job.MatchSummary = kept.Count == 0 ? "" : job.MatchSummary;
+                    if (_rows.TryGetValue(job.Uid, out SubtitleRowViewModel? row)) row.Refresh();
+                }
+            }
+            if (revoked > 0)
+            {
+                Log($"时长复核完成：撤销 {revoked} 份明显不匹配的字幕");
+                UpdateCountText();
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _recheckPending, 0);
+        }
     }
 
     private async Task EnsureProbedAsync(IReadOnlyList<Job> jobs)

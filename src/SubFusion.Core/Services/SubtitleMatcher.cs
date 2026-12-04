@@ -12,10 +12,23 @@ public sealed record MatchResult(
     Dictionary<string, List<string>> Mapping,
     List<string> Unmatched,
     IReadOnlyList<FuzzyMatch>? Fuzzy = null,
-    int ConflictCount = 0)
+    int ConflictCount = 0,
+    IReadOnlyList<Matching.SubtitleAssignment>? Suggested = null,
+    IReadOnlyDictionary<(string Subtitle, string Video), Matching.MatchEvidence>? Evidence = null)
 {
     /// <summary>有推测对应但没自动挂载的字幕（界面用来提示，不计入「未匹配」）。</summary>
     public IReadOnlyList<FuzzyMatch> FuzzyMatches => Fuzzy ?? (IReadOnlyList<FuzzyMatch>)Array.Empty<FuzzyMatch>();
+
+    /// <summary>
+    /// v2 引擎给出的「疑似匹配」：证据够但不足以自动挂载，交给用户一键确认。
+    /// 旧引擎走不到这条路径，恒为空。
+    /// </summary>
+    public IReadOnlyList<Matching.SubtitleAssignment> SuggestedMatches =>
+        Suggested ?? (IReadOnlyList<Matching.SubtitleAssignment>)Array.Empty<Matching.SubtitleAssignment>();
+
+    /// <summary>查询某个字幕对某个视频的证据明细；旧引擎没有，返回 null。</summary>
+    public Matching.MatchEvidence? Explain(string subtitle, string video)
+        => Evidence is not null && Evidence.TryGetValue((subtitle, video), out Matching.MatchEvidence? e) ? e : null;
 }
 
 /// <summary>
@@ -60,6 +73,48 @@ public static class SubtitleMatcher
         public bool InScope { get; init; }
         public bool Exact { get; init; }
     }
+
+    /// <summary>
+    /// v2 引擎入口：结构化解析 + 证据打分 + 间隔分档。
+    ///
+    /// 与 <see cref="Match"/> 的关系是「并存」而不是「替换」：调用方按设置选择走哪条路，
+    /// 这样重构期间旧行为随时可回退，两套结果也能对同一批输入做对比。
+    /// </summary>
+    public static MatchResult MatchV2(IReadOnlyList<string> videos,
+                                      IReadOnlyList<string> subtitles,
+                                      Matching.MatchPolicy? policy = null,
+                                      bool oneSubPerVideo = false,
+                                      IReadOnlyDictionary<string, double>? videoDurations = null,
+                                      IReadOnlyDictionary<string, double>? subtitleDurations = null)
+    {
+        Matching.SubtitleMatchOutcome outcome = Matching.SubtitleMatchEngine.Match(
+            videos, subtitles, policy, oneSubPerVideo, videoDurations, subtitleDurations);
+
+        // 旧接口的「模糊提示」在 v2 里被「疑似匹配」取代，这里把疑似项投影成 FuzzyMatch，
+        // 保证任何仍在读 FuzzyMatches 的旧调用点都不会因为引擎切换而突然变空。
+        var fuzzy = outcome.Suggested
+            .Select(s => new FuzzyMatch(s.Subtitle, s.Video, s.Score))
+            .ToList();
+
+        return new MatchResult(outcome.Mapping, outcome.Unmatched, fuzzy, outcome.ConflictCount,
+                               outcome.Suggested, outcome.Evidence);
+    }
+
+    /// <summary>
+    /// 按设置分派：<paramref name="useV2"/> 为真走 v2 引擎，否则走 1.x 的加权相似度。
+    /// 旧浮点阈值在 v2 下映射成档位（严格 / 标准 / 宽松），不再直接参与打分。
+    /// </summary>
+    public static MatchResult MatchAuto(IReadOnlyList<string> videos,
+                                        IReadOnlyList<string> subtitles,
+                                        bool useV2,
+                                        double threshold = Constants.DefaultThreshold,
+                                        bool oneSubPerVideo = false,
+                                        IReadOnlyDictionary<string, double>? videoDurations = null,
+                                        IReadOnlyDictionary<string, double>? subtitleDurations = null)
+        => useV2
+            ? MatchV2(videos, subtitles, Matching.MatchPolicy.FromLegacyThreshold(threshold),
+                      oneSubPerVideo, videoDurations, subtitleDurations)
+            : Match(videos, subtitles, threshold, oneSubPerVideo);
 
     public static MatchResult Match(IReadOnlyList<string> videos,
                                     IReadOnlyList<string> subtitles,

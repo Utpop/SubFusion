@@ -40,6 +40,12 @@ public sealed class Job
     /// <summary>用户是否手工编辑过字幕轨；原 Python 版在 App 中动态附加。</summary>
     public bool UserEdited { get; set; }
 
+    /// <summary>
+    /// 自动匹配的证据摘要（v2 引擎填写）。空串表示没有证据可展示。
+    /// 界面用它回答「为什么这份字幕挂到了这个视频上」。
+    /// </summary>
+    public string MatchSummary { get; set; } = "";
+
     public string Name => System.IO.Path.GetFileName(Video);
 
     public Job(string video, IEnumerable<SubTrack>? subs = null, string output = "",

@@ -92,6 +92,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- 表头 -->
@@ -184,8 +185,45 @@
                                Text="将视频、字幕或文件夹拖放至窗口，或使用上方「添加视频 / 添加字幕 / 添加文件夹」。匹配到的字幕将自动挂载到对应视频。" />
                 </StackPanel>
 
-                <!-- 运行日志（可折叠） -->
+                <!-- 疑似匹配：证据够但不足以自动挂载，交给用户确认 -->
                 <Expander Grid.Row="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          IsExpanded="True" Margin="0,4,0,0"
+                          Visibility="{x:Bind ViewModel.HasSuggestions, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
+                    <Expander.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="疑似匹配" Style="{StaticResource CaptionStyle}" />
+                            <TextBlock Style="{StaticResource CaptionStyle}"
+                                       Text="以下字幕有可能属于某个视频，但证据不足以自动挂载。确认后会挂载，忽略后不再提示。" />
+                        </StackPanel>
+                    </Expander.Header>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Suggestions}" Margin="0,4,0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SuggestionRowViewModel">
+                                <Grid Padding="8,6" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" ToolTipService.ToolTip="{x:Bind Tooltip}">
+                                        <TextBlock Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis"
+                                                   Text="{x:Bind SubtitleName}" />
+                                        <TextBlock Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   Text="{x:Bind Summary}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="挂到此视频" Style="{StaticResource ToolbarButtonStyle}"
+                                            Command="{x:Bind AcceptCommand}" />
+                                    <Button Grid.Column="2" Content="忽略" Style="{StaticResource ToolbarButtonStyle}"
+                                            Command="{x:Bind IgnoreCommand}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+
+                <!-- 运行日志（可折叠） -->
+                <Expander Grid.Row="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           IsExpanded="False" Margin="0,4,0,0">
                     <Expander.Header>
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -393,9 +431,17 @@
                         <CheckBox Content="烧录硬字幕时包含全部字幕轨" IsChecked="{x:Bind ViewModel.HardMulti, Mode=TwoWay}" />
                         <StackPanel Spacing="4">
                             <TextBlock Text="字幕匹配严格度" Style="{StaticResource FieldLabelStyle}" />
-                            <NumberBox Minimum="0.4" Maximum="1.0" SmallChange="0.02" SpinButtonPlacementMode="Compact"
-                                       Value="{x:Bind ViewModel.Threshold, Mode=TwoWay}" />
+                            <ComboBox HorizontalAlignment="Stretch"
+                                      SelectedItem="{x:Bind ViewModel.MatchStrictness, Mode=TwoWay}">
+                                <x:String>严格</x:String>
+                                <x:String>标准</x:String>
+                                <x:String>宽松</x:String>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
+                                       Text="严格：只挂证据充分的，漏挂最少但最保守。标准：默认。宽松：尽量多挂，接受少量需要复核的结果。" />
                         </StackPanel>
+                        <CheckBox Content="使用结构化匹配（按季集号、片源、时长等证据判断）"
+                                  IsChecked="{x:Bind ViewModel.MatchEngineV2, Mode=TwoWay}" />
                         <InfoBar Severity="Informational" IsClosable="False"
                                  IsOpen="{x:Bind ViewModel.HintVisible, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.HintText, Mode=OneWay}" />
