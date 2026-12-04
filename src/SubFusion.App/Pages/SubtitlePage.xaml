@@ -259,7 +259,7 @@
         </Border>
 
         <!-- ==================== 参数面板 ==================== -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="340"
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="400"
                       VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                       HorizontalScrollMode="Disabled">
             <StackPanel Spacing="12">
