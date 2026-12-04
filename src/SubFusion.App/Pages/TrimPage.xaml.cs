@@ -117,16 +117,44 @@ public sealed partial class TrimPage : Page
         SyncTimelineFromViewModel();
     }
 
+    /// <summary>
+    /// 页面级拖放要排除输入控件。
+    ///
+    /// 根 Grid 上挂拖放会覆盖右栏所有 TextBox / ComboBox：用户想把一个文件路径拖进
+    /// 「输出目录」输入框时，事件先被页面接走，结果是当前素材被替换、已选区间全部丢失。
+    /// 指针落在文本输入控件上时直接放弃，把操作还给控件本身。
+    /// </summary>
     private void Page_DragOver(object sender, DragEventArgs e)
     {
+        if (IsPointOverTextInput(e.OriginalSource))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            e.Handled = true;
+            return;
+        }
         e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.StorageItems)
             ? DataPackageOperation.Copy
             : DataPackageOperation.None;
         e.Handled = true;
     }
 
+    /// <summary>事件源（或其祖先）是不是一个接受文本的输入控件。</summary>
+    internal static bool IsPointOverTextInput(object? source)
+    {
+        DependencyObject? node = source as DependencyObject;
+        while (node is not null)
+        {
+            if (node is TextBox or RichEditBox or PasswordBox or NumberBox or ComboBox) return true;
+            node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+        }
+        return false;
+    }
+
     private void Page_Drop(object sender, DragEventArgs e)
-        => CrashGuard.FireAndForget(() => DropAsync(e), "TrimPage_Drop");
+    {
+        if (IsPointOverTextInput(e.OriginalSource)) return;
+        CrashGuard.FireAndForget(() => DropAsync(e), "TrimPage_Drop");
+    }
 
     private async Task DropAsync(DragEventArgs e)
     {

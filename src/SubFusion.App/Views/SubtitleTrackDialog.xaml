@@ -14,21 +14,20 @@
     <ContentDialog.Resources>
         <!--
           ContentDialog 的可用宽度由主题资源 ContentDialogMaxWidth / ContentDialogMinWidth 决定，
-          控件上的 MaxWidth 属性会被它覆盖（所以之前写的 MaxWidth="1200" 完全不生效，
-          对话框被压在默认 548 DIP，右侧「已选字幕轨」整列被裁掉）。
-          这里直接改资源，才真正把对话框放宽。
+          控件上的 MaxWidth 属性会被它覆盖。这里不再本地覆盖——用 Theme.xaml 里的统一值，
+          否则同一产品里不同对话框的宽度基准不一致，后续再加对话框不知道该抄哪一份。
         -->
-        <x:Double x:Key="ContentDialogMaxWidth">1100</x:Double>
-        <x:Double x:Key="ContentDialogMinWidth">640</x:Double>
+        <x:Double x:Key="ContentDialogMaxWidth">{StaticResource ContentDialogMaxWidth}</x:Double>
     </ContentDialog.Resources>
 
     <!--
-      对应原 SubtitleDialog：候选 / 已选双列表 + 轨道属性编辑。
-      宽度说明：ContentDialog 会把内容撑到 ContentDialogMaxWidth（这里覆盖为 1100），
-      但前提是内容自身要 Stretch 且不给死宽度；只写 MinWidth 会导致内容被按最小宽度压缩。
+      宽度说明：ContentDialog 会把内容撑到 ContentDialogMaxWidth，但前提是内容自身要 Stretch
+      且不给死宽度。早先这里同时写了 HorizontalAlignment="Stretch" 和 Width="1060"
+      ——Stretch 直接失效，窄屏上右侧「已选字幕轨」被裁到窗口外。
+      现在只给 Min/Max，实际尺寸交给对话框按可用空间决定。
     -->
     <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-          Width="1060" Height="520">
+          MinWidth="640" MaxWidth="1060" MinHeight="420">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -36,9 +35,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,10">
+            <!-- 只显示文件名，完整路径进工具提示：长路径会把整行撑破，而用户真正要确认的是「哪一集」 -->
             <TextBlock x:Name="VideoLabel" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="（在左侧点选需要合并的字幕，选中即加入右侧；可设置语言与默认轨道）" FontSize="12"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock Text="在左侧点选需要合并的字幕，选中即加入右侧；已选的条目可在右侧调整顺序与语言。"
+                       Style="{StaticResource CaptionStyle}" />
         </StackPanel>
 
         <Grid Grid.Row="1">
@@ -58,27 +58,41 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="候选字幕" FontWeight="SemiBold" Margin="4,2,4,8" />
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="4,2,4,8">
+                        <TextBlock Text="候选字幕" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind CandidateCountText, Mode=OneWay}"
+                                   Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                     <ListView x:Name="CandidateList" Grid.Row="1" SelectionMode="Multiple"
                               SelectionChanged="CandidateList_SelectionChanged"
                               DoubleTapped="CandidateList_DoubleTapped">
-                        <!-- 只显示文件名，整条路径放进工具提示，长路径不再把列表撑宽 -->
+                        <!-- 显式勾选框：WinUI 的选中高亮是很弱的信号，滚到下半部分就看不出哪些已经选过 -->
                         <ListView.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource FileName}}"
-                                           TextTrimming="CharacterEllipsis"
-                                           ToolTipService.ToolTip="{Binding}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              IsHitTestVisible="False" MinWidth="0" Padding="0"
+                                              VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Converter={StaticResource FileName}}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{Binding}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
                 </Grid>
             </Border>
 
-            <!-- 中：操作按钮 -->
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10" Margin="10,0">
-                <Button Content="添加 →" Width="96" Click="OnAdd" />
-                <Button Content="← 移除" Width="96" Click="OnRemove" />
-                <Button Content="浏览…" Width="96" Click="OnBrowse" />
+            <!-- 中：操作按钮。三件事语义完全不同，用间距分组，移除按钮用危险色 -->
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" Margin="10,0">
+                <Button Content="移除" MinWidth="{StaticResource SmallButtonMinWidth}"
+                        Style="{StaticResource DangerButtonStyle}" Click="OnRemove"
+                        ToolTipService.ToolTip="把选中的条目从右侧已选列表里移除" />
+                <Button Content="浏览…" MinWidth="{StaticResource SmallButtonMinWidth}"
+                        Style="{StaticResource ToolbarButtonStyle}" Click="OnBrowse"
+                        Margin="0,16,0,0"
+                        ToolTipService.ToolTip="添加一个不在候选列表里的字幕文件" />
             </StackPanel>
 
             <!-- 右：已选字幕轨 -->
@@ -91,53 +105,69 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="已选字幕轨" FontWeight="SemiBold" Margin="4,2,4,8" />
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="4,2,4,8">
+                        <TextBlock Text="已选字幕轨" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind SelectedCountText, Mode=OneWay}"
+                                   Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                     <ListView x:Name="SelectedList" Grid.Row="1" SelectionMode="Single"
                               SelectionChanged="SelectedList_SelectionChanged"
                               DoubleTapped="SelectedList_DoubleTapped" />
+                    <!-- 空状态：首次打开时右侧是一块空白，用户不知道该从哪开始 -->
+                    <TextBlock Grid.Row="1" Text="还没有选择字幕，在左侧点选即可加入。"
+                               Style="{StaticResource CaptionStyle}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{x:Bind ShowSelectedEmpty, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-                        <Button Content="上移" Width="80" Click="OnMoveUp" />
-                        <Button Content="下移" Width="80" Click="OnMoveDown" />
+                        <Button Content="上移" MinWidth="80" Click="OnMoveUp"
+                                Style="{StaticResource ToolbarButtonStyle}" />
+                        <Button Content="下移" MinWidth="80" Click="OnMoveDown"
+                                Style="{StaticResource ToolbarButtonStyle}" />
                     </StackPanel>
                 </Grid>
             </Border>
         </Grid>
 
         <!-- 下：轨道属性（用 Grid 而不是横向 StackPanel：窄屏下不会被挤出对话框） -->
-        <Border Grid.Row="2" CornerRadius="6" Padding="12" Margin="0,10,0,0"
+        <Border Grid.Row="2" CornerRadius="6" Padding="12" Margin="0,16,0,0"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-            <Grid ColumnSpacing="10" RowSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="140" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" MinWidth="120" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+            <StackPanel Spacing="8">
+                <!-- 分组标题：这一块编辑的是「当前选中那一条轨道」的属性，不是全局设置 -->
+                <TextBlock Text="选中轨道的属性" Style="{StaticResource SectionTitleStyle}" />
+                <Grid ColumnSpacing="12" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MinWidth="120" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="语言：" VerticalAlignment="Center" FontSize="12" />
-                <ComboBox Grid.Row="0" Grid.Column="1" x:Name="LangCombo"
-                          HorizontalAlignment="Stretch" SelectionChanged="OnLangChanged" />
-                <TextBlock Grid.Row="0" Grid.Column="2" Text="轨道名：" VerticalAlignment="Center" FontSize="12" />
-                <TextBox Grid.Row="0" Grid.Column="3" x:Name="TitleBox"
-                         HorizontalAlignment="Stretch" TextChanged="OnTitleChanged" />
-                <TextBlock Grid.Row="0" Grid.Column="4" Text="（默认轨道仅可有一条）" FontSize="12"
-                           VerticalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="语言" VerticalAlignment="Center"
+                               Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox Grid.Row="0" Grid.Column="1" x:Name="LangCombo"
+                              HorizontalAlignment="Stretch" SelectionChanged="OnLangChanged" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="轨道名" VerticalAlignment="Center"
+                               Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Grid.Row="0" Grid.Column="3" x:Name="TitleBox"
+                             HorizontalAlignment="Stretch" TextChanged="OnTitleChanged"
+                             PlaceholderText="留空则使用文件名" />
 
-                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5"
-                            Orientation="Horizontal" Spacing="16">
-                    <CheckBox x:Name="DefaultCheck" Content="默认轨"
-                              Checked="OnCheckChanged" Unchecked="OnCheckChanged" />
-                    <CheckBox x:Name="ForcedCheck" Content="强制显示"
-                              Checked="OnCheckChanged" Unchecked="OnCheckChanged" />
-                </StackPanel>
-            </Grid>
+                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4"
+                                Orientation="Horizontal" Spacing="16">
+                        <CheckBox x:Name="DefaultCheck" Content="默认轨"
+                                  Checked="OnCheckChanged" Unchecked="OnCheckChanged" />
+                        <CheckBox x:Name="ForcedCheck" Content="强制显示"
+                                  Checked="OnCheckChanged" Unchecked="OnCheckChanged" />
+                        <TextBlock Text="（默认轨道仅可有一条）" VerticalAlignment="Center"
+                                   Style="{StaticResource CaptionStyle}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
         </Border>
     </Grid>
 </ContentDialog>

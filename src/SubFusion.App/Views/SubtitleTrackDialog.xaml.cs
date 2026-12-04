@@ -34,6 +34,24 @@ public sealed partial class SubtitleTrackDialog : ContentDialog
     /// <summary>确定后返回编辑结果；取消时为 null。</summary>
     public List<SubTrack>? Result { get; private set; }
 
+    /// <summary>候选列表里的条目数，显示在「候选字幕」标题右侧。</summary>
+    public string CandidateCountText => _candidatePaths.Count == 0 ? "" : $"共 {_candidatePaths.Count} 条";
+
+    /// <summary>已选条数。关掉对话框前要能一眼核对「一共选了几条」。</summary>
+    public string SelectedCountText => _tracks.Count == 0 ? "" : $"已选 {_tracks.Count} 条";
+
+    /// <summary>已选列表为空时显示引导，而不是留一块空白。</summary>
+    public bool ShowSelectedEmpty => _tracks.Count == 0;
+
+    /// <summary>首条不能再上移、末条不能再下移；边界处按钮应该是灰的。</summary>
+    public bool CanMoveUp => SelectedList.SelectedIndex > 0;
+    public bool CanMoveDown => SelectedList.SelectedIndex >= 0 && SelectedList.SelectedIndex < _tracks.Count - 1;
+
+    private void RaiseCounts()
+    {
+        Bindings.Update();
+    }
+
     public SubtitleTrackDialog(string video,
                                IReadOnlyList<string> candidates,
                                IReadOnlyList<string> allSubs,
@@ -44,7 +62,10 @@ public sealed partial class SubtitleTrackDialog : ContentDialog
         _browse = browse;
 
         Title = "字幕轨设置 —— " + Path.GetFileName(video);
-        VideoLabel.Text = "视频：" + video;
+        // 标签只放文件名，完整路径进工具提示：用户要确认的是「哪一集」，
+        // 而长路径会把标题行截成前几个字符，反而看不出是第几集。
+        VideoLabel.Text = Path.GetFileName(video);
+        ToolTipService.SetToolTip(VideoLabel, video);
 
         IReadOnlyList<string> source = candidates.Count > 0 ? candidates : allSubs;
         foreach (string path in source) _candidatePaths.Add(path);
@@ -88,6 +109,7 @@ public sealed partial class SubtitleTrackDialog : ContentDialog
         }
         _suppress = false;
         ShowProps();
+        RaiseCounts();
     }
 
     private void ShowProps()
@@ -214,7 +236,18 @@ public sealed partial class SubtitleTrackDialog : ContentDialog
         RefreshSelected();
     }
 
-    private void SelectedList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => OnRemove(sender, e);
+    /// <summary>
+    /// 双击已选列表不再删除轨道。
+    /// 早先双击直接映射到移除：想双击进入编辑、或手抖双击选中行，轨道当场消失，
+    /// 直接点确定后合并结果就少了这条字幕，界面上不留任何线索。
+    /// 现在双击只把焦点带到属性区，删除必须显式点「移除」。
+    /// </summary>
+    private void SelectedList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (SelectedList.SelectedIndex < 0) return;
+        ShowProps();
+        e.Handled = true;
+    }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
         => CrashGuard.FireAndForget(BrowseAsync, "SubtitleTrackDialog.OnBrowse");

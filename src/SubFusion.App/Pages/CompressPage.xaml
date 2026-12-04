@@ -38,19 +38,19 @@
                                Text="重新编码视频以减小文件体积。检测到可用显卡时将优先使用硬件编码（AMD 显卡使用 AMF），速度通常为 CPU 编码的数倍；实际使用的编码器会如实显示在下方及任务详情中。" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <ProgressRing IsActive="{x:Bind ViewModel.Analyzing, Mode=OneWay}" Width="18" Height="18" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.Analyzing, Mode=OneWay}" Width="18" Height="18"
+                                  Visibility="{x:Bind ViewModel.Analyzing, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
+                    <TextBlock Text="正在分析…" Style="{StaticResource CaptionStyle}" VerticalAlignment="Center"
+                               Visibility="{x:Bind ViewModel.Analyzing, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                 </StackPanel>
             </Grid>
 
             <CommandBar Grid.Row="1" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="True"
                         OverflowButtonVisibility="Auto" Background="Transparent" Padding="0">
-                <AppBarButton Label="选择视频" Command="{x:Bind ViewModel.ChooseInputCommand}">
+                <AppBarButton Label="选择视频" Command="{x:Bind ViewModel.ChooseInputCommand}" AccessKey="V">
                     <AppBarButton.Icon><FontIcon Glyph="&#xE8E5;"/></AppBarButton.Icon>
                 </AppBarButton>
                 <AppBarSeparator />
-                <AppBarButton Label="输出目录" Command="{x:Bind ViewModel.ChooseOutputDirectoryCommand}">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE8B7;"/></AppBarButton.Icon>
-                </AppBarButton>
                 <AppBarButton Label="打开输出目录" Command="{x:Bind ViewModel.OpenOutputFolderCommand}">
                     <AppBarButton.Icon><FontIcon Glyph="&#xE838;"/></AppBarButton.Icon>
                 </AppBarButton>
@@ -78,12 +78,9 @@
                             <TextBlock Text="{x:Bind ViewModel.MediaInfoText, Mode=OneWay}"
                                        Style="{StaticResource CaptionStyle}"
                                        Visibility="{x:Bind ViewModel.MediaInfoText, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
-                            <TextBlock Text="{x:Bind ViewModel.AnalysisError, Mode=OneWay}" FontSize="12"
-                                       Foreground="{ThemeResource StatusDangerBrush}" TextWrapping="Wrap"
-                                       Visibility="{x:Bind ViewModel.AnalysisError, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
-                            <TextBlock Style="{StaticResource CaptionStyle}"
-                                       Text="将视频文件拖放至窗口，或点击上方「选择视频」。"
-                                       Visibility="{x:Bind ViewModel.HasInput, Mode=OneWay, Converter={StaticResource BoolToVisible}, ConverterParameter=invert}" />
+                            <InfoBar Severity="Error" IsClosable="False" Title="无法读取该视频"
+                                     IsOpen="{x:Bind ViewModel.AnalysisError, Mode=OneWay, Converter={StaticResource NotEmptyToBool}}"
+                                     Message="{x:Bind ViewModel.AnalysisErrorText, Mode=OneWay}" />
                         </StackPanel>
                     </Grid>
 
@@ -102,8 +99,7 @@
                                            Style="{StaticResource FieldLabelStyle}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.EncoderSummary, Mode=OneWay}"
-                                       Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
-                                       FontFamily="Consolas" />
+                                       Style="{StaticResource MonoTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
@@ -131,15 +127,18 @@
         </Border>
 
         <!-- ==================== 右：参数 ==================== -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="368"
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0"
+                      Width="{StaticResource SidePanelWidth}"
                       VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                       HorizontalScrollMode="Disabled">
-            <StackPanel Spacing="12">
+            <!-- 运行中整栏禁用：改了也不生效，不如直接灰掉 -->
+            <StackPanel Spacing="12" IsHitTestVisible="{x:Bind ViewModel.InputsEnabled, Mode=OneWay}"
+                        Opacity="{x:Bind ViewModel.InputsOpacity, Mode=OneWay}">
 
                 <!-- 编码方式 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="编码设置" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="编码设置" Style="{StaticResource CardTitleStyle}" />
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="编码格式" Style="{StaticResource FieldLabelStyle}" />
@@ -173,13 +172,14 @@
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4">
                                 <TextBlock Text="硬件编码质量档" Style="{StaticResource FieldLabelStyle}" />
-                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.HardwareQualities}"
-                                          SelectedItem="{x:Bind ViewModel.HardwareQuality, Mode=TwoWay}"
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.HardwareQualityOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedItem="{x:Bind ViewModel.SelectedHardwareQuality, Mode=TwoWay}"
                                           IsEnabled="{x:Bind ViewModel.IsHardwareAllowed, Mode=OneWay}" />
                             </StackPanel>
                         </Grid>
                         <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
-                                   Text="硬件编码质量档：档位越靠前速度越快、文件体积越大；「quality」最慢但画质最佳。硬件编码不适用 CPU 的「编码速度」参数，两者不可混用。" />
+                                   Text="硬件编码不适用 CPU 的「编码速度」参数，两者不可混用；没选硬件编码时上面的质量档不生效。" />
 
                         <CheckBox Content="使用硬件解码源视频" IsChecked="{x:Bind ViewModel.HardwareDecodeEnabled, Mode=TwoWay}"
                                   IsEnabled="{x:Bind ViewModel.IsHardwareAllowed, Mode=OneWay}" />
@@ -191,7 +191,7 @@
                 <!-- 画质与体积 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="画质与体积" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="画质与体积" Style="{StaticResource CardTitleStyle}" />
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="体积控制方式" Style="{StaticResource FieldLabelStyle}" />
@@ -239,7 +239,7 @@
                 <!-- 画面与声音 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="画面与音频" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="画面与音频" Style="{StaticResource CardTitleStyle}" />
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="分辨率" Style="{StaticResource FieldLabelStyle}" />
@@ -251,8 +251,9 @@
                         <StackPanel Spacing="4"
                                     Visibility="{x:Bind ViewModel.UsesLongEdge, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                             <TextBlock Text="目标长边" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.LongEdges}"
-                                      SelectedItem="{x:Bind ViewModel.LongEdge, Mode=TwoWay}" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.LongEdgeOptions}"
+                                      DisplayMemberPath="Label"
+                                      SelectedItem="{x:Bind ViewModel.SelectedLongEdge, Mode=TwoWay}" />
                             <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
                                        Text="仅缩小不放大：源文件小于目标尺寸时保持原样。" />
                         </StackPanel>
@@ -268,8 +269,9 @@
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="帧率" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.FrameRates}"
-                                      SelectedItem="{x:Bind ViewModel.SelectedFrameRate, Mode=TwoWay}" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.FrameRateOptions}"
+                                      DisplayMemberPath="Label"
+                                      SelectedItem="{x:Bind ViewModel.SelectedFrameRateOption, Mode=TwoWay}" />
                             <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
                                        Text="仅降低不提高：源文件帧率更低时保持原样，提高帧率只会增大文件体积。" />
                         </StackPanel>
@@ -290,7 +292,7 @@
                 <!-- 输出 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="输出" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="输出" Style="{StaticResource CardTitleStyle}" />
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="输出格式" Style="{StaticResource FieldLabelStyle}" />
@@ -347,7 +349,8 @@
         </ScrollViewer>
 
         <!-- ==================== 底部操作栏 ==================== -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}" Padding="12">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}"
+                Padding="{StaticResource BottomBarPadding}">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -355,9 +358,15 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Button Content="开始压制" Style="{StaticResource AccentButtonStyle}" Padding="28,8"
-                        Command="{x:Bind ViewModel.StartCommand}" />
+                <Button Content="开始压制" Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{x:Bind ViewModel.StartCommand}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.StartBlockedReason, Mode=OneWay}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
+                </Button>
                 <Button Grid.Column="1" Content="取消" Command="{x:Bind ViewModel.CancelCommand}"
+                        MinWidth="{StaticResource SmallButtonMinWidth}"
                         IsEnabled="{x:Bind ViewModel.CanCancel, Mode=OneWay}" />
 
                 <StackPanel Grid.Column="2" Spacing="4">
@@ -366,11 +375,13 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold"
+                                   Style="{StaticResource CaptionStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProgressDetail, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis" />
                     </Grid>
-                    <ProgressBar Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Maximum="100" Height="4"
+                    <ProgressBar Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Maximum="100"
+                                 Height="{StaticResource ProgressBarThickness}"
                                  IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}" />
                     <Grid ColumnSpacing="12"
                           Visibility="{x:Bind ViewModel.HasProgressInfo, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
@@ -389,9 +400,10 @@
                         <TextBlock Grid.Column="3" Text="{x:Bind ViewModel.EtaText, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" HorizontalAlignment="Right" />
                     </Grid>
-                    <InfoBar IsClosable="False"
+                    <InfoBar IsClosable="True"
                              IsOpen="{x:Bind ViewModel.HasResult, Mode=OneWay}"
                              Severity="{x:Bind ViewModel.ResultOk, Mode=OneWay, Converter={StaticResource ResultOkToSeverity}}"
+                             Title="{x:Bind ViewModel.ResultTitle, Mode=OneWay}"
                              Message="{x:Bind ViewModel.ResultText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>

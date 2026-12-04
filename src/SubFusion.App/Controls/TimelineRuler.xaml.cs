@@ -74,6 +74,34 @@ public sealed partial class TimelineRuler : UserControl
 
     public (double Start, double End) Range => (_start, _end);
 
+    /// <summary>
+    /// 键盘微调：拖动条原本只能用鼠标操作，纯键盘用户完全够不到这个控件。
+    /// 左右键调起点，Shift+左右键调终点；按住 Ctrl 时按 10 秒步进。
+    /// </summary>
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_duration <= 0) return;
+        double step = e.KeyStatus.IsMenuKeyDown ? 10.0 : 0.1;
+        bool shift = (Microsoft.UI.Input.InputKeyboardSource
+            .GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift) &
+            Windows.UI.Core.CoreVirtualKeyStates.Down) == Windows.UI.Core.CoreVirtualKeyStates.Down;
+
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Left:
+                if (shift) SetRange(_start, _end - step, notify: true);
+                else SetRange(_start - step, _end, notify: true);
+                break;
+            case Windows.System.VirtualKey.Right:
+                if (shift) SetRange(_start, _end + step, notify: true);
+                else SetRange(_start + step, _end, notify: true);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
     private double TrackWidth => Math.Max(1, RootGrid.ActualWidth);
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)

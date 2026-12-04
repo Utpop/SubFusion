@@ -46,6 +46,19 @@ public sealed partial class TaskCenterViewModel : ObservableObject
     [ObservableProperty] private bool hasSelection;
     [ObservableProperty] private bool showEmptyState = true;
     [ObservableProperty] private string emptyText = "暂无任务";
+
+    /// <summary>空状态标题。只有一行正文时容易被当成「还在加载」。</summary>
+    [ObservableProperty] private string emptyTitle = "还没有任务";
+
+    private void RefreshEmptyTitle()
+        => EmptyTitle = Filter switch
+        {
+            TaskFilter.Running => "没有正在运行的任务",
+            TaskFilter.Completed => "还没有完成的任务",
+            TaskFilter.Failed => "没有失败的任务",
+            _ => "还没有任务",
+        };
+
     [ObservableProperty] private string countText = "";
     [ObservableProperty] private bool hasRunning;
     [ObservableProperty] private int runningCount;
@@ -119,9 +132,14 @@ public sealed partial class TaskCenterViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedLog));
         CancelSelectedCommand.NotifyCanExecuteChanged();
         OpenOutputCommand.NotifyCanExecuteChanged();
+        CopyDiagnosticsCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnFilterChanged(TaskFilter value) => Refresh();
+    partial void OnFilterChanged(TaskFilter value)
+    {
+        RefreshEmptyTitle();
+        Refresh();
+    }
 
     partial void OnSelectedChanged(TaskRecord? value)
     {
@@ -142,6 +160,7 @@ public sealed partial class TaskCenterViewModel : ObservableObject
 
         CancelSelectedCommand.NotifyCanExecuteChanged();
         OpenOutputCommand.NotifyCanExecuteChanged();
+        CopyDiagnosticsCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>详情区展示用的投影（未选中时全部为空，XAML 不需要处理 null）。</summary>
@@ -172,11 +191,42 @@ public sealed partial class TaskCenterViewModel : ObservableObject
         _tasks.Cancel(Selected);
     }
 
+    /// <summary>
+    /// 一次性取消所有正在运行的任务。不加确认的话手滑一次就把整批工作掐掉，
+    /// 而已经跑了半小时的压制没有断点续传。
+    /// </summary>
     [RelayCommand]
-    private void CancelAll() => _tasks.CancelAll();
+    private async Task CancelAllAsync()
+    {
+        if (RunningCount == 0)
+        {
+            await _ui.ShowInfoAsync("当前没有正在运行的任务。");
+            return;
+        }
+        bool yes = await _ui.AskYesNoAsync(
+            $"将取消正在运行的 {RunningCount} 个任务。\n\n" +
+            "已写入的部分输出会被清理，进行中的进度无法恢复。继续吗？");
+        if (yes) _tasks.CancelAll();
+    }
 
+    /// <summary>
+    /// 清除已结束任务。这条会连同诊断日志一起从列表移除——
+    /// 用户往往正是为了看日志才打开任务中心，误点一次证据链就没了。
+    /// </summary>
     [RelayCommand]
-    private void ClearFinished() => _tasks.ClearFinished();
+    private async Task ClearFinishedAsync()
+    {
+        int count = _tasks.FinishedCount;
+        if (count == 0)
+        {
+            await _ui.ShowInfoAsync("没有可清除的已结束任务。");
+            return;
+        }
+        bool yes = await _ui.AskYesNoAsync(
+            $"将清除 {count} 条已结束任务及其诊断日志。\n\n" +
+            "清除后无法再查看这些任务的日志。继续吗？");
+        if (yes) _tasks.ClearFinished();
+    }
 
     [RelayCommand(CanExecute = nameof(CanActOnSelection))]
     private void OpenOutput()
@@ -193,7 +243,11 @@ public sealed partial class TaskCenterViewModel : ObservableObject
         else _ui.ShowInfoAsync("输出目录尚不存在。");
     }
 
-    [RelayCommand]
+    /// <summary>
+    /// 未选中任务时按钮必须变灰。早先这里是无 CanExecute 的普通命令，
+    /// 点下去什么都不发生——既不灰、也没提示，用户会直接判定功能坏了。
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanActOnSelection))]
     private async Task CopyDiagnosticsAsync()
     {
         if (Selected is null) return;

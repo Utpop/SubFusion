@@ -167,6 +167,7 @@ public sealed partial class VideoMergeViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowEmptyState));
             OnPropertyChanged(nameof(InputCountText));
             AddInputsCommand.NotifyCanExecuteChanged();
+            ClearInputsCommand.NotifyCanExecuteChanged();
         };
     }
 
@@ -321,6 +322,37 @@ public sealed partial class VideoMergeViewModel : ObservableObject
 
     /// <summary>按修复代价分组后的差异（警示色表示会重编码）。</summary>
     public ObservableCollection<MergeReasonGroupViewModel> ReasonGroups { get; } = new();
+
+    /// <summary>
+    /// 差异明细列表的高度上限。展开时取消上限，让内容自然撑开由外层唯一一层滚动承载。
+    /// 早先这里用了一个嵌套 ScrollViewer，滚轮会被内层劫持，想滚到下面的「输出位置」
+    /// 必须先滚穿整段差异列表。
+    /// </summary>
+    public double ReasonListMaxHeight => _reasonsExpanded ? double.PositiveInfinity : 320;
+
+    /// <summary>差异超过一屏时才给「展开全部 / 收起」入口。</summary>
+    public bool CanExpandReasons => ReasonGroups.Count > 4;
+
+    public string ReasonExpandText => _reasonsExpanded ? "收起差异明细" : "展开全部差异明细";
+
+    private bool _reasonsExpanded;
+
+    [RelayCommand]
+    private void ToggleReasonExpand()
+    {
+        _reasonsExpanded = !_reasonsExpanded;
+        OnPropertyChanged(nameof(ReasonListMaxHeight));
+        OnPropertyChanged(nameof(ReasonExpandText));
+    }
+
+    /// <summary>
+    /// 组合卡片是否可见。不能只绑 HasGroups：第一次点「识别无损组合」时结果还没出来，
+    /// HasGroups 仍是 false，整张卡（连同里面的进度圈）都被折叠，用户点完什么都看不到。
+    /// </summary>
+    public bool ShowGroupCard => HasGroups || Grouping;
+
+    partial void OnHasGroupsChanged(bool value) => OnPropertyChanged(nameof(ShowGroupCard));
+    partial void OnGroupingChanged(bool value) => OnPropertyChanged(nameof(ShowGroupCard));
 
     /// <summary>实际会采用的策略描述（无损拼接 / 统一重新编码 / 被禁止）。</summary>
     private void ApplyAnalysis(MergeCompatibility compatibility)
@@ -1053,11 +1085,21 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         _ = RefreshAnalysisAsync();
     }
 
-    [RelayCommand]
-    private void ClearInputs()
+    /// <summary>列表非空且没有任务在跑时才允许清空。常亮按钮点了没反应会被当成坏了。</summary>
+    private bool CanClearInputs() => Inputs.Count > 0 && !IsRunning;
+
+    /// <summary>
+    /// 清空整批列表。会连带清掉已经选好的输出路径与识别出的组合，
+    /// 所以先问一次——用户加几十个文件可能要花上一分钟。
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanClearInputs))]
+    private async Task ClearInputsAsync()
     {
         if (IsRunning) return;
-        ClearInputList();
+        bool yes = await _ui.AskYesNoAsync(
+            $"将清空列表中的 {Inputs.Count} 个视频。\n\n" +
+            "只移除列表项，不会删除磁盘上的任何文件；但已选好的输出位置与识别出的组合会一并重置。继续吗？");
+        if (yes) ClearInputList();
     }
 
     /// <summary>
@@ -1288,6 +1330,7 @@ public sealed partial class VideoMergeViewModel : ObservableObject
         MoveDownCommand.NotifyCanExecuteChanged();
         MoveToTopCommand.NotifyCanExecuteChanged();
         MoveToBottomCommand.NotifyCanExecuteChanged();
+        ClearInputsCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanStart() => !IsRunning && Inputs.Count > 0 && OutputPath.Length > 0;

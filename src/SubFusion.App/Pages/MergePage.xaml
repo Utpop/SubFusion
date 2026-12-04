@@ -8,14 +8,19 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+    <!--
+      拖放挂在根 Grid 上，而不是只挂在列表上：列表还是空的时候（最需要拖入的时刻）
+      列表本体不接收任何东西，而空状态面板正好盖在它上面。
+    -->
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12"
+          AllowDrop="True" DragOver="Page_DragOver" Drop="Page_Drop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" MinWidth="0" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
@@ -37,7 +42,8 @@
                                Style="{StaticResource PageSubtitleStyle}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <ProgressRing IsActive="{x:Bind ViewModel.Analyzing, Mode=OneWay}" Width="18" Height="18" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.Analyzing, Mode=OneWay}" Width="18" Height="18"
+                                  Visibility="{x:Bind ViewModel.Analyzing, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                     <TextBlock Text="{x:Bind ViewModel.InputCountText, Mode=OneWay}"
                                Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -45,11 +51,13 @@
 
             <CommandBar Grid.Row="1" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="True"
                         OverflowButtonVisibility="Auto" Background="Transparent" Padding="0">
-                <AppBarButton Label="添加视频" Command="{x:Bind ViewModel.AddInputsCommand}">
+                <AppBarButton Label="添加视频" Command="{x:Bind ViewModel.AddInputsCommand}"
+                              AccessKey="V">
                     <AppBarButton.Icon><FontIcon Glyph="&#xE710;"/></AppBarButton.Icon>
                 </AppBarButton>
-                <AppBarButton Label="添加文件夹" Command="{x:Bind ViewModel.AddFolderCommand}">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE8E5;"/></AppBarButton.Icon>
+                <AppBarButton Label="添加文件夹" Command="{x:Bind ViewModel.AddFolderCommand}"
+                              AccessKey="F">
+                    <AppBarButton.Icon><FontIcon Glyph="&#xE8F4;"/></AppBarButton.Icon>
                 </AppBarButton>
                 <AppBarSeparator />
                 <AppBarButton Label="置顶" Command="{x:Bind ViewModel.MoveToTopCommand}"
@@ -77,13 +85,16 @@
                 <AppBarButton Label="移除选中" Command="{x:Bind ViewModel.RemoveSelectedCommand}">
                     <AppBarButton.Icon><FontIcon Glyph="&#xE738;"/></AppBarButton.Icon>
                 </AppBarButton>
-                <AppBarButton Label="清空" Command="{x:Bind ViewModel.ClearInputsCommand}">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE74D;"/></AppBarButton.Icon>
-                </AppBarButton>
+                <!-- 清空整批列表是破坏性动作：放到溢出区，避免和「添加」并列导致误点 -->
                 <CommandBar.SecondaryCommands>
                     <AppBarButton Label="打开输出目录" Command="{x:Bind ViewModel.OpenOutputFolderCommand}">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE8E5;"/></AppBarButton.Icon>
-                </AppBarButton>
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE838;"/></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarSeparator />
+                    <AppBarButton Label="清空列表" Command="{x:Bind ViewModel.ClearInputsCommand}"
+                                  ToolTipService.ToolTip="移除列表中的所有视频（不会删除磁盘文件）">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE74D;"/></AppBarButton.Icon>
+                    </AppBarButton>
                 </CommandBar.SecondaryCommands>
             </CommandBar>
         </Grid>
@@ -96,7 +107,8 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid Padding="12,10" ColumnSpacing="8"
+                <!-- 表头右侧留出滚动条宽度，否则列表出现纵向滚动条时表头与内容错位 -->
+                <Grid Padding="12,10,20,10" ColumnSpacing="8"
                       Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                       Visibility="{x:Bind ViewModel.HasInputs, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                     <Grid.ColumnDefinitions>
@@ -117,21 +129,22 @@
                   鼠标拖拽排序：CanDragItems + CanReorderItems 由 ListView 完成行重排，
                   但重排只作用于可见容器，不会回写到 ViewModel.Inputs（合并顺序的来源），
                   因此用拖拽开始/结束事件把最终顺序同步回 ViewModel。
-                  AllowDrop 保留，用于从资源管理器拖文件进来追加。
+                  行内拖放用于重排；从资源管理器拖文件进来由页面根 Grid 接住。
                 -->
                 <ListView x:Name="InputsList" Grid.Row="1"
                           ItemsSource="{x:Bind ViewModel.Inputs}"
                           SelectionMode="Extended"
-                          CanDragItems="True" CanReorderItems="True" AllowDrop="True"
+                          CanDragItems="True" CanReorderItems="True"
+                          DragOver="InputsList_DragOver" Drop="InputsList_Drop"
                           DragItemsStarting="InputsList_DragItemsStarting"
                           DragItemsCompleted="InputsList_DragItemsCompleted"
-                          Drop="InputsList_Drop"
-                          DragOver="InputsList_DragOver"
                           ItemContainerStyle="{StaticResource TaskListItemStyle}"
-                          SelectionChanged="InputsList_SelectionChanged">
+                          SelectionChanged="InputsList_SelectionChanged"
+                          ScrollViewer.HorizontalScrollMode="Disabled"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:MergeInputViewModel">
-                            <Grid Padding="12,6" ColumnSpacing="8" MinHeight="56">
+                            <Grid Padding="12,6,20,6" ColumnSpacing="8" MinHeight="56">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="2*" MinWidth="160" />
                                     <ColumnDefinition Width="90" />
@@ -143,10 +156,14 @@
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Text="{x:Bind FileName, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                                ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}" />
-                                    <TextBlock Text="{x:Bind Error, Mode=OneWay}" Style="{StaticResource CaptionStyle}"
-                                               Foreground="{ThemeResource StatusDangerBrush}"
-                                               TextTrimming="CharacterEllipsis"
-                                               Visibility="{x:Bind Failed, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="4"
+                                                Visibility="{x:Bind Failed, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
+                                        <FontIcon Glyph="&#xE783;" FontSize="12" VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource StatusDangerBrush}" />
+                                        <TextBlock Text="{x:Bind Error, Mode=OneWay}" Style="{StaticResource CaptionStyle}"
+                                                   Foreground="{ThemeResource StatusDangerBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
                                 </StackPanel>
 
                                 <TextBlock Grid.Column="1" Text="{x:Bind Resolution, Mode=OneWay}"
@@ -163,27 +180,35 @@
                                 <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="3">
                                     <TextBlock Text="{x:Bind AudioText, Mode=OneWay}" Style="{StaticResource CaptionStyle}"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBox Text="{x:Bind ChapterTitle, Mode=TwoWay}" FontSize="12"
-                                             PlaceholderText="章节标题" />
+                                    <TextBox Text="{x:Bind ChapterTitle, Mode=TwoWay}"
+                                             Header="" PlaceholderText="章节标题" />
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
 
-                <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="10" Margin="24"
+                <!-- 空状态：给一个直接可点的入口，不用回头去命令条找 -->
+                <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="12" Margin="24"
                             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                     <FontIcon Glyph="&#xE714;" FontSize="40"
                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     <TextBlock Text="尚未添加视频" Style="{StaticResource EmptyStateTitleStyle}" />
                     <TextBlock Style="{StaticResource EmptyStateBodyStyle}"
-                               Text="将视频拖放至窗口，或点击上方「添加视频 / 添加文件夹」。顺序可拖动调整，也可使用上移、下移按钮。" />
+                               Text="将视频或文件夹拖到这里，顺序可拖动调整；参数一致时会直接无损拼接。" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Button Content="添加视频…" Style="{StaticResource PrimaryActionButtonStyle}"
+                                Command="{x:Bind ViewModel.AddInputsCommand}" />
+                        <Button Content="添加文件夹…" Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{x:Bind ViewModel.AddFolderCommand}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- ==================== 参数与分析 ==================== -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="360"
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0"
+                      Width="{StaticResource SidePanelWidth}"
                       VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                       HorizontalScrollMode="Disabled">
             <StackPanel Spacing="12">
@@ -193,7 +218,7 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE9D9;" FontSize="14" VerticalAlignment="Center" />
-                            <TextBlock Text="处理策略" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="处理策略" Style="{StaticResource CardTitleStyle}" />
                         </StackPanel>
                         <TextBlock Text="{x:Bind ViewModel.StrategyText, Mode=OneWay}" FontWeight="SemiBold"
                                    TextWrapping="Wrap" />
@@ -205,50 +230,49 @@
                                  Severity="{x:Bind ViewModel.ReasonsAreBlocking, Mode=OneWay, Converter={StaticResource BoolToSeverity}}"
                                  Title="{x:Bind ViewModel.ReasonTitle, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.ReasonIntro, Mode=OneWay}" />
-                        <!-- 差异按"要不要重编码"分组：一长串并列差异看不出重点，
-                             真正决定画质有没有损失的是其中有没有"必须重新编码"那一组。
 
-                             这里必须有高度上限 + 内部滚动：差异条数与输入文件数成正比，
-                             三十几个文件能列出三十几项，每项还带完整文件名。
-                             不限高的话这张卡片会把整个右栏撑成几千像素，
-                             下面的「可无损拼接的组合」「输出」「开始合并」全被挤出屏幕，
-                             用户反而找不到该点哪里。 -->
-                        <ScrollViewer MaxHeight="320"
-                                      VerticalScrollBarVisibility="Auto"
-                                      VerticalScrollMode="Auto"
-                                      HorizontalScrollMode="Disabled"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      Padding="0,0,8,0"
+                        <!--
+                          差异条数与输入文件数成正比，三十几个文件能列出三十几项。
+                          这里用高度上限 + 「展开全部」切换，而不是嵌套一个 ScrollViewer：
+                          内层滚动会劫持滚轮，用户想滚到下面的「输出位置」得先滚穿这一段。
+                        -->
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.ReasonGroups}"
+                                      MaxHeight="{x:Bind ViewModel.ReasonListMaxHeight, Mode=OneWay}"
                                       Visibility="{x:Bind ViewModel.HasReasons, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.ReasonGroups}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:MergeReasonGroupViewModel">
-                                        <StackPanel Spacing="2" Margin="0,4,0,0">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <!-- 会重编码的那一组用警示色，其余保持普通色：
-                                                     颜色本身就在回答"画质会不会变差"。 -->
-                                                <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" FontSize="12"
-                                                           Foreground="{x:Bind IsLossy, Converter={StaticResource LossyToBrush}}" />
-                                                <TextBlock Text="{x:Bind CountText}" Style="{StaticResource CaptionStyle}"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                            <TextBlock Text="{x:Bind Intro}" Style="{StaticResource CaptionStyle}"
-                                                       TextWrapping="Wrap" />
-                                            <ItemsControl ItemsSource="{x:Bind Details}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="x:String">
-                                                        <TextBlock Text="{x:Bind}" Style="{StaticResource CaptionStyle}"
-                                                                   Margin="12,1,0,0" TextWrapping="Wrap" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MergeReasonGroupViewModel">
+                                    <StackPanel Spacing="2" Margin="0,4,0,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <!-- 颜色不是唯一信号：会重编码的那组同时带警示图标和前綴文字 -->
+                                            <FontIcon Glyph="{x:Bind StatusGlyph}" FontSize="12" VerticalAlignment="Center"
+                                                      Foreground="{x:Bind IsLossy, Converter={StaticResource LossyToBrush}}" />
+                                            <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold"
+                                                       Style="{StaticResource CaptionStyle}"
+                                                       Foreground="{x:Bind IsLossy, Converter={StaticResource LossyToBrush}}" />
+                                            <TextBlock Text="{x:Bind CountText}" Style="{StaticResource CaptionStyle}"
+                                                       VerticalAlignment="Center" />
                                         </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                                        <TextBlock Text="{x:Bind Intro}" Style="{StaticResource CaptionStyle}"
+                                                   TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{x:Bind Details}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{x:Bind}" Style="{StaticResource CaptionStyle}"
+                                                               Margin="12,1,0,0" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <HyperlinkButton Content="{x:Bind ViewModel.ReasonExpandText, Mode=OneWay}"
+                                         Command="{x:Bind ViewModel.ToggleReasonExpandCommand}"
+                                         Padding="0" FontSize="{StaticResource CaptionSize}"
+                                         Visibility="{x:Bind ViewModel.CanExpandReasons, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
 
                         <InfoBar Severity="Error" IsClosable="False"
+                                 Title="无法读取素材"
                                  IsOpen="{x:Bind ViewModel.AnalysisError, Mode=OneWay, Converter={StaticResource NotEmptyToBool}}"
                                  Message="{x:Bind ViewModel.AnalysisError, Mode=OneWay}" />
                     </StackPanel>
@@ -256,22 +280,24 @@
 
                 <!-- 可无损拼接的组合（来自 Core 的 MergeGrouping） -->
                 <Border Style="{StaticResource CardStyle}"
-                        Visibility="{x:Bind ViewModel.HasGroups, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
+                        Visibility="{x:Bind ViewModel.ShowGroupCard, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE721;" FontSize="14" VerticalAlignment="Center" />
-                            <TextBlock Text="可无损拼接的组合" Style="{StaticResource SectionTitleStyle}" />
-                            <ProgressRing IsActive="{x:Bind ViewModel.Grouping, Mode=OneWay}" Width="14" Height="14" />
+                            <TextBlock Text="可无损拼接的组合" Style="{StaticResource CardTitleStyle}" />
+                            <ProgressRing IsActive="{x:Bind ViewModel.Grouping, Mode=OneWay}" Width="14" Height="14"
+                                          Visibility="{x:Bind ViewModel.Grouping, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                         </StackPanel>
                         <TextBlock Text="{x:Bind ViewModel.GroupSummary, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" />
                         <!-- 把组合分配到各自文件夹：这是移动，原位置不再保留 -->
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="移动至文件夹…" FontSize="12" Padding="12,4"
+                            <Button Content="移动至文件夹（原位置不保留）…" Style="{StaticResource DangerButtonStyle}"
                                     Command="{x:Bind ViewModel.ExportGroupFoldersCommand}"
                                     ToolTipService.ToolTip="将每个可无损拼接的组合移动至独立文件夹，便于逐个检查。此操作为移动：原位置不再保留这些文件。" />
                             <ProgressBar Value="{x:Bind ViewModel.ExportProgress, Mode=OneWay}" Maximum="100"
                                          Width="140" VerticalAlignment="Center"
+                                         Height="{StaticResource ProgressBarThickness}"
                                          Visibility="{x:Bind ViewModel.ExportingGroups, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                             <TextBlock Text="{x:Bind ViewModel.ExportDetail, Mode=OneWay}"
                                        Style="{StaticResource CaptionStyle}" VerticalAlignment="Center"
@@ -283,14 +309,15 @@
                                 <DataTemplate x:DataType="vm:MergeGroupViewModel">
                                     <StackPanel Spacing="2" Margin="0,6,0,0">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" FontSize="12" />
+                                            <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold"
+                                                       Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
                                             <TextBlock Text="{x:Bind KindText}" Style="{StaticResource CaptionStyle}"
                                                        VerticalAlignment="Center" />
                                             <TextBlock Text="{x:Bind CountText}" Style="{StaticResource CaptionStyle}"
                                                        VerticalAlignment="Center" />
                                             <!-- x:Bind 在 DataTemplate 内绑定的是数据项本身，命令从页面 ViewModel 取仍需走根元素路径；
                                                  此处用 Tag 传递组合对象，由 Click 处理器转交给 ViewModel，避免两套绑定混用。 -->
-                                            <Button Content="使用此组合" FontSize="11" Padding="8,2"
+                                            <Button Content="使用此组合" Style="{StaticResource CompactButtonStyle}"
                                                     Tag="{x:Bind}"
                                                     Click="UseGroup_Click" />
                                         </StackPanel>
@@ -312,20 +339,23 @@
                 <!-- 输出 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="输出位置" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="输出位置" Style="{StaticResource CardTitleStyle}" />
                         <StackPanel Spacing="4">
                             <TextBlock Text="输出格式" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Containers}"
                                       SelectedItem="{x:Bind ViewModel.Container, Mode=TwoWay}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel Spacing="4">
-                            <TextBlock Text="输出目录" Style="{StaticResource FieldLabelStyle}" />
+                            <!-- 控制项放在它影响的对象之前，用户先看到开关再看灰掉的原因 -->
+                            <CheckBox Content="输出到源视频所在目录"
+                                      IsChecked="{x:Bind ViewModel.FollowSourceDirectory, Mode=TwoWay}"
+                                      ToolTipService.ToolTip="启用时，输出目录自动取列表中第一个视频所在的目录，并在顺序变化时跟随；手动选择输出目录将自动关闭此项。" />
                             <Grid ColumnSpacing="6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -337,11 +367,6 @@
                                 <Button Grid.Column="1" Content="浏览" Style="{StaticResource ToolbarButtonStyle}"
                                         Command="{x:Bind ViewModel.ChooseOutputDirectoryCommand}" />
                             </Grid>
-                            <CheckBox Content="输出到源视频所在目录"
-                                      IsChecked="{x:Bind ViewModel.FollowSourceDirectory, Mode=TwoWay}"
-                                      ToolTipService.ToolTip="启用时，输出目录自动取列表中第一个视频所在的目录，并在顺序变化时跟随；手动选择输出目录将自动关闭此项。" />
-                            <TextBlock Style="{StaticResource CaptionStyle}"
-                                       Text="启用「输出到源视频所在目录」时，输出目录随列表首个视频所在目录自动变化；关闭后可自行指定固定目录。" />
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock Text="文件名" Style="{StaticResource FieldLabelStyle}" />
@@ -365,9 +390,17 @@
                 <!-- 编码 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="需要重新编码时的设置" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="需要重新编码时的设置" Style="{StaticResource CardTitleStyle}" />
                         <CheckBox Content="参数不一致时自动重新编码" IsChecked="{x:Bind ViewModel.AllowReencode, Mode=TwoWay}"
                                   ToolTipService.ToolTip="关闭后，输入参数不一致时任务将直接失败并列出原因" />
+                        <TextBlock Style="{StaticResource CaptionStyle}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind ViewModel.AllowReencode, Mode=OneWay, Converter={StaticResource BoolNegateToVisible}}"
+                                   Text="已关闭自动重新编码：下面的编码参数本次不会生效，参数不一致时会直接报错停止。" />
+                        <!-- 关掉开关后这些参数全部禁用，避免用户调完发现毫无作用。
+                             Grid 不是 Control、没有 IsEnabled，用 ContentControl 承接禁用态。 -->
+                        <ContentControl IsEnabled="{x:Bind ViewModel.AllowReencode, Mode=OneWay}"
+                                        HorizontalContentAlignment="Stretch">
                         <Grid ColumnSpacing="8" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -383,77 +416,92 @@
                                 <TextBlock Text="视频编码方式" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Codecs}"
                                           SelectedItem="{x:Bind ViewModel.Codec, Mode=TwoWay}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4">
                                 <TextBlock Text="编码速度" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Presets}"
                                           SelectedItem="{x:Bind ViewModel.Preset, Mode=TwoWay}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                             </StackPanel>
 
                             <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4">
-                                <TextBlock Text="画质（数值越小越清晰，文件体积越大）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="画质" Style="{StaticResource FieldLabelStyle}" />
                                 <NumberBox Minimum="0" Maximum="51" SmallChange="1" SpinButtonPlacementMode="Compact"
                                            Value="{x:Bind ViewModel.Crf, Mode=TwoWay}" />
+                                <TextBlock Style="{StaticResource CaptionStyle}"
+                                           Text="数值越小越清晰，文件体积越大。常用 18–28。" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                                 <TextBlock Text="音频处理" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.AudioStrategies}"
                                           SelectedItem="{x:Bind ViewModel.AudioStrategyText, Mode=TwoWay}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                             </StackPanel>
 
                             <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="4">
                                 <TextBlock Text="分辨率适配" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Fits}"
                                           SelectedItem="{x:Bind ViewModel.Fit, Mode=TwoWay}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <TextBlock Style="{StaticResource CaptionStyle}"
                                            Text="完整显示：画面全部保留，不足处补黑边；铺满画面：填满画面，超出部分裁切；拉伸填充：可能导致画面变形。程序按输入中的最大分辨率确定目标尺寸。" />
                             </StackPanel>
                         </Grid>
+                        </ContentControl>
                     </StackPanel>
                 </Border>
 
-                <!-- 完成后处理：删源是不可逆操作，单独成卡并与普通选项隔开 -->
+                <!-- 完成后处理：删源是不可逆操作，独立成卡并用危险底色与普通选项隔开 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="完成后处理" Style="{StaticResource SectionTitleStyle}" />
-                        <CheckBox Content="校验通过后删除原始视频"
-                                  IsChecked="{x:Bind ViewModel.DeleteSource, Mode=TwoWay}"
-                                  ToolTipService.ToolTip="合并成功且输出通过校验后，删除参与合并的原始视频。此操作不可撤销。" />
+                        <TextBlock Text="完成后处理" Style="{StaticResource CardTitleStyle}" />
+                        <Border Style="{StaticResource DangerSurfaceStyle}">
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="14" VerticalAlignment="Center"
+                                              Foreground="{ThemeResource StatusDangerBrush}" />
+                                    <TextBlock Text="校验通过后删除原始视频" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" />
+                                    <CheckBox IsChecked="{x:Bind ViewModel.DeleteSource, Mode=TwoWay}"
+                                              MinWidth="0" Padding="4,0"
+                                              ToolTipService.ToolTip="合并成功且输出通过校验后，删除参与合并的原始视频。此操作不可撤销。" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
+                                           Text="删除前会核对文件大小、抽样解码并检查接缝。删除后无法恢复。" />
+                            </StackPanel>
+                        </Border>
                         <InfoBar Severity="Warning" IsClosable="False"
                                  IsOpen="{x:Bind ViewModel.DeleteSource, Mode=OneWay}"
                                  Title="删除前将逐项确认文件完好"
-                                 Message="删除前将核对文件大小、抽样解码整段视频，并检查接缝与首尾。全部通过后才会删除；任一项存疑则保留原文件。删除后无法恢复。合并完成后，确实被删除的视频将自动从上方列表移出，便于继续添加下一批。" />
+                                 Message="删除前将核对文件大小、抽样解码整段视频，并检查接缝与首尾。全部通过后才会删除；任一项存疑则保留原文件。合并完成后，确实被删除的视频将自动从上方列表移出。" />
                     </StackPanel>
                 </Border>
 
                 <!-- 章节与校验 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="章节与检查" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="章节与检查" Style="{StaticResource CardTitleStyle}" />
                         <CheckBox Content="每段视频生成一章（仅 MKV 格式）"
                                   IsChecked="{x:Bind ViewModel.AutoChapters, Mode=TwoWay}"
                                   IsEnabled="{x:Bind ViewModel.ChaptersAvailable, Mode=OneWay}" />
@@ -485,7 +533,8 @@
         </ScrollViewer>
 
         <!-- ==================== 底部操作栏 ==================== -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}" Padding="12">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}"
+                Padding="{StaticResource BottomBarPadding}">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -493,9 +542,14 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Button Content="开始合并" Style="{StaticResource AccentButtonStyle}" Padding="28,8"
-                        Command="{x:Bind ViewModel.StartCommand}" />
+                <Button Content="开始合并" Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{x:Bind ViewModel.StartCommand}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
+                </Button>
                 <Button Grid.Column="1" Content="取消" Command="{x:Bind ViewModel.CancelCommand}"
+                        MinWidth="{StaticResource SmallButtonMinWidth}"
                         IsEnabled="{x:Bind ViewModel.CanCancel, Mode=OneWay}" />
 
                 <StackPanel Grid.Column="2" Spacing="4">
@@ -504,11 +558,13 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold"
+                                   Style="{StaticResource CaptionStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProgressDetail, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis" />
                     </Grid>
-                    <ProgressBar Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Maximum="100" Height="4"
+                    <ProgressBar Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Maximum="100"
+                                 Height="{StaticResource ProgressBarThickness}"
                                  IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}" />
                     <!-- 速度与预计时间：重编码动辄几十分钟，不显示"还要多久"用户无法判断是否卡住 -->
                     <Grid ColumnSpacing="12"
@@ -525,7 +581,7 @@
                         <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.EtaText, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" HorizontalAlignment="Right" />
                     </Grid>
-                    <InfoBar Severity="Success" IsClosable="False"
+                    <InfoBar Severity="Success" IsClosable="True"
                              IsOpen="{x:Bind ViewModel.HasResult, Mode=OneWay}"
                              Message="{x:Bind ViewModel.ResultText, Mode=OneWay}" />
                 </StackPanel>

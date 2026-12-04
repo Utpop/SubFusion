@@ -85,6 +85,37 @@ public sealed partial class MergePage : Page
     private void InputsList_Drop(object sender, DragEventArgs e)
         => CrashGuard.FireAndForget(() => DropFilesAsync(e), "InputsList_Drop");
 
+    /// <summary>
+    /// 页面级 drag-over：列表为空时它上面盖着空状态面板，拖放事件不会落到列表上，
+    /// 而空状态恰恰是最需要拖入的时刻。这里在页面根 Grid 上再兜一层。
+    /// </summary>
+    private void Page_DragOver(object sender, DragEventArgs e)
+    {
+        // 指针落在文本输入控件上时放弃接管，把操作还给控件本身。
+        if (TrimPage.IsPointOverTextInput(e.OriginalSource))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            e.Handled = true;
+            return;
+        }
+        e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.StorageItems)
+            ? DataPackageOperation.Copy
+            : DataPackageOperation.None;
+        if (e.AcceptedOperation != DataPackageOperation.None)
+        {
+            e.DragUIOverride.Caption = "添加到合并列表";
+            e.DragUIOverride.IsCaptionVisible = true;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>页面级投放：只在列表为空时才会真正走到这里（列表可见时由列表自己处理）。</summary>
+    private void Page_Drop(object sender, DragEventArgs e)
+    {
+        if (TrimPage.IsPointOverTextInput(e.OriginalSource)) return;
+        CrashGuard.FireAndForget(() => DropFilesAsync(e), "Page_Drop");
+    }
+
     private async Task DropFilesAsync(DragEventArgs e)
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;

@@ -265,6 +265,96 @@ public sealed class AppSettings
 
     #endregion
 
+    /// <summary>
+    /// 把所有<功能参数>恢复为出厂默认值。主题与媒体工具路径刻意保留——
+    /// 用户换过 ffmpeg 路径后重置参数，不应该连带把工具位置也清掉。
+    ///
+    /// 这份清单是「全部可重置字段」的唯一出处：字段增删时只改这里，
+    /// 调用方（设置页的「恢复出厂默认值」）不需要知道有哪些参数。
+    /// </summary>
+    public void ResetToDefaults()
+    {
+        // 字幕合并
+        Container = "mkv";
+        Mode = "soft";
+        Vcodec = "copy";
+        Acodec = "copy";
+        Crf = 20;
+        Preset = "medium";
+        Workers = 1;
+        Suffix = "";
+        OutputDir = "";
+        SyncOutputDir = true;
+        KeepExistingSubs = true;
+        KeepMetadata = true;
+        ConvertEncoding = true;
+        HardMulti = true;
+        Verify = true;
+        ReplaceSource = false;
+        Overwrite = true;
+        Threshold = Constants.DefaultThreshold;
+        MatchEngineV2 = true;
+        MatchStrictness = "标准";
+        Recursive = true;
+
+        // 视频合并
+        MergeContainer = "mkv";
+        MergeAllowReencode = true;
+        MergeCodec = "";
+        MergeCrf = 20;
+        MergePreset = "medium";
+        MergeFit = "Contain";
+        MergeAudio = "Auto";
+        MergeChapters = true;
+        MergeVerify = true;
+        MergeOutputDir = "";
+        MergeFollowSourceDir = true;
+        // 这四个是不可逆/破坏性开关，漏掉它们会让「恢复出厂」名不副实：
+        // 用户勾过「校验通过后删除源文件」之后重置，源文件仍会被删。
+        MergeDeleteSource = false;
+        MergePartialReencode = true;
+        MergeAutoFallback = false;
+        MergeSalvage = true;
+
+        // 批量合并
+        BatchContainer = "mkv";
+        BatchCodec = "";
+        BatchCrf = 20;
+        BatchPreset = "medium";
+        BatchAllowReencode = true;
+        BatchVerify = true;
+        BatchDeleteSource = true;
+
+        // 视频裁剪
+        TrimContainer = "mkv";
+        TrimMode = "Copy";
+        TrimRotation = "0";
+        TrimCodec = "libx264";
+        TrimCrf = 20;
+        TrimPreset = "medium";
+        TrimVerify = true;
+        TrimOutputDir = "";
+
+        // 视频压制
+        CompressContainer = "mp4";
+        CompressCodec = "H264";
+        CompressEncoder = "auto";
+        CompressBackend = "";
+        CompressHardwareQuality = "balanced";
+        CompressQuality = 23;
+        CompressRateControl = "Quality";
+        CompressBitrateKbps = 2500;
+        CompressPreset = "medium";
+        CompressResize = "None";
+        CompressLongEdge = "1080";
+        CompressFrameRate = 0;
+        CompressReencodeAudio = true;
+        CompressAudioBitrate = 192;
+        CompressHardwareDecode = true;
+        CompressVerify = true;
+        CompressOutputDir = "";
+    }
+
     /// <summary>从配置文件读取到属性（加载期间不回写）。</summary>
     public void Read()
     {

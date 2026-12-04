@@ -37,7 +37,8 @@
                                Style="{StaticResource PageSubtitleStyle}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <ProgressRing IsActive="{x:Bind ViewModel.IsRunning, Mode=OneWay}" Width="18" Height="18" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.IsRunning, Mode=OneWay}" Width="18" Height="18"
+                                  Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                     <TextBlock Text="{x:Bind ViewModel.CountText, Mode=OneWay}"
                                Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -96,7 +97,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- 表头 -->
-                <Grid Padding="12,10" ColumnSpacing="8"
+                <Grid Padding="12,10,20,10" ColumnSpacing="8"
                       Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                       Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                     <Grid.ColumnDefinitions>
@@ -127,7 +128,7 @@
                           RightTapped="RowsList_RightTapped">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:SubtitleRowViewModel">
-                            <Grid Padding="12,6" ColumnSpacing="8" Height="44">
+                            <Grid Padding="12,6,20,6" ColumnSpacing="8" Height="44">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="2*" MinWidth="180" />
                                     <ColumnDefinition Width="70" />
@@ -182,7 +183,13 @@
                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     <TextBlock Text="尚未添加视频" Style="{StaticResource EmptyStateTitleStyle}" />
                     <TextBlock Style="{StaticResource EmptyStateBodyStyle}"
-                               Text="将视频、字幕或文件夹拖放至窗口，或使用上方「添加视频 / 添加字幕 / 添加文件夹」。匹配到的字幕将自动挂载到对应视频。" />
+                               Text="匹配到的字幕会自动挂载到对应视频；也可以先把视频加进来，再拖入字幕让程序去匹配。" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Button Content="添加视频…" Style="{StaticResource PrimaryActionButtonStyle}"
+                                Command="{x:Bind ViewModel.AddVideosCommand}" />
+                        <Button Content="添加文件夹…" Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{x:Bind ViewModel.AddFolderCommand}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- 疑似匹配：证据够但不足以自动挂载，交给用户确认 -->
@@ -244,7 +251,7 @@
                             <ItemsControl ItemsSource="{x:Bind ViewModel.LogLines}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind}" FontFamily="Consolas" FontSize="12"
+                                        <TextBlock Text="{x:Bind}" Style="{StaticResource MonoTextStyle}"
                                                    IsTextSelectionEnabled="True" TextWrapping="NoWrap" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -259,7 +266,8 @@
         </Border>
 
         <!-- ==================== 参数面板 ==================== -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="400"
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0"
+                      Width="{StaticResource SidePanelWidth}"
                       VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                       HorizontalScrollMode="Disabled">
             <StackPanel Spacing="12">
@@ -267,7 +275,7 @@
                 <!-- 输出 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="输出" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="输出" Style="{StaticResource CardTitleStyle}" />
 
                         <Grid ColumnSpacing="8" RowSpacing="8">
                             <Grid.ColumnDefinitions>
@@ -345,7 +353,20 @@
                             </StackPanel>
 
                             <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Spacing="6">
-                                <CheckBox Content="完成后用新文件替换原视频（将删除原文件）" IsChecked="{x:Bind ViewModel.ReplaceSource, Mode=TwoWay}" />
+                                <Border Style="{StaticResource DangerSurfaceStyle}">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE7BA;" FontSize="14" VerticalAlignment="Center"
+                                                      Foreground="{ThemeResource StatusDangerBrush}" />
+                                            <TextBlock Text="完成后删除原视频" VerticalAlignment="Center"
+                                                       FontWeight="SemiBold" />
+                                            <CheckBox IsChecked="{x:Bind ViewModel.ReplaceSource, Mode=TwoWay}"
+                                                      MinWidth="0" Padding="4,0" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
+                                                   Text="用新文件替换原视频，原文件将被删除且不进回收站。" />
+                                    </StackPanel>
+                                </Border>
                                 <InfoBar Severity="Warning" IsClosable="False" IsOpen="{x:Bind ViewModel.ReplaceSource, Mode=OneWay}"
                                          Title="将删除原始文件"
                                          Message="仅在合并完成且校验通过后删除原视频与已合并字幕；校验失败时保留原始文件。" />
@@ -357,7 +378,7 @@
                 <!-- 编码 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="编码方式" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="编码方式" Style="{StaticResource CardTitleStyle}" />
                         <Grid ColumnSpacing="8" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -394,9 +415,11 @@
                             </StackPanel>
 
                             <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4">
-                                <TextBlock Text="画质（数值越小越清晰，文件体积越大）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="画质" Style="{StaticResource FieldLabelStyle}" />
                                 <NumberBox Minimum="0" Maximum="51" SmallChange="1" SpinButtonPlacementMode="Compact"
                                            Value="{x:Bind ViewModel.Crf, Mode=TwoWay}" />
+                                <TextBlock Style="{StaticResource CaptionStyle}"
+                                           Text="数值越小越清晰，文件体积越大。常用 18–28。" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                                 <TextBlock Text="编码速度" Style="{StaticResource FieldLabelStyle}" />
@@ -425,20 +448,17 @@
                 <!-- 字幕与匹配 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="字幕设置" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="字幕设置" Style="{StaticResource CardTitleStyle}" />
                         <CheckBox Content="自动修正字幕乱码（转为通用编码）" IsChecked="{x:Bind ViewModel.ConvertEncoding, Mode=TwoWay}" />
                         <CheckBox Content="包含子文件夹中的文件" IsChecked="{x:Bind ViewModel.Recursive, Mode=TwoWay}" />
                         <CheckBox Content="烧录硬字幕时包含全部字幕轨" IsChecked="{x:Bind ViewModel.HardMulti, Mode=TwoWay}" />
                         <StackPanel Spacing="4">
                             <TextBlock Text="字幕匹配严格度" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox HorizontalAlignment="Stretch"
-                                      SelectedItem="{x:Bind ViewModel.MatchStrictness, Mode=TwoWay}">
-                                <x:String>严格</x:String>
-                                <x:String>标准</x:String>
-                                <x:String>宽松</x:String>
-                            </ComboBox>
+                                      ItemsSource="{x:Bind ViewModel.StrictnessOptions}"
+                                      SelectedItem="{x:Bind ViewModel.SelectedStrictness, Mode=TwoWay}" />
                             <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
-                                       Text="严格：只挂证据充分的，漏挂最少但最保守。标准：默认。宽松：尽量多挂，接受少量需要复核的结果。" />
+                                       Text="{x:Bind ViewModel.StrictnessHint, Mode=OneWay}" />
                         </StackPanel>
                         <CheckBox Content="使用结构化匹配（按季集号、片源、时长等证据判断）"
                                   IsChecked="{x:Bind ViewModel.MatchEngineV2, Mode=TwoWay}" />
@@ -451,7 +471,8 @@
         </ScrollViewer>
 
         <!-- ==================== 底部操作栏 ==================== -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}" Padding="12">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}"
+                Padding="{StaticResource BottomBarPadding}">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -460,16 +481,22 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button Content="开始处理" Style="{StaticResource AccentButtonStyle}" Padding="28,8"
-                        Command="{x:Bind ViewModel.StartCommand}" />
+                <Button Content="开始处理" Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{x:Bind ViewModel.StartCommand}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
+                </Button>
                 <Button Grid.Column="1" Content="停止" Command="{x:Bind ViewModel.StopCommand}"
+                        MinWidth="{StaticResource SmallButtonMinWidth}"
                         IsEnabled="{x:Bind ViewModel.CanStop, Mode=OneWay}" />
 
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
                                Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis" />
                     <ProgressBar Value="{x:Bind ViewModel.OverallProgress, Mode=OneWay}"
-                                 Maximum="{x:Bind ViewModel.OverallMaximum, Mode=OneWay}" Height="4" />
+                                 Maximum="{x:Bind ViewModel.OverallMaximum, Mode=OneWay}"
+                                 Height="{StaticResource ProgressBarThickness}" />
                 </StackPanel>
 
                 <TextBlock Grid.Column="3" Text="{x:Bind ViewModel.ToolDetail, Mode=OneWay}"

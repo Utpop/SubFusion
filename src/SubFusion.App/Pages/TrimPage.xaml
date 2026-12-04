@@ -39,7 +39,8 @@
                                Text="截取视频片段，并可在同一流程中调整画面方向。默认不重新编码（速度最快，不损失画质）；起点将自动对齐至可切割的位置，实际截取范围在下方显示。" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <ProgressRing IsActive="{x:Bind ViewModel.Analyzing, Mode=OneWay}" Width="18" Height="18" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.Analyzing, Mode=OneWay}" Width="18" Height="18"
+                                  Visibility="{x:Bind ViewModel.Analyzing, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                 </StackPanel>
             </Grid>
 
@@ -87,9 +88,10 @@
                         <TextBlock Text="{x:Bind ViewModel.MediaInfoText, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}"
                                    Visibility="{x:Bind ViewModel.MediaInfoText, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
-                        <TextBlock Text="{x:Bind ViewModel.AnalysisError, Mode=OneWay}" FontSize="12"
-                                   Foreground="{ThemeResource StatusDangerBrush}" TextWrapping="Wrap"
-                                   Visibility="{x:Bind ViewModel.AnalysisError, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
+                        <InfoBar Severity="Error" IsClosable="False"
+                                 Title="无法读取该视频"
+                                 IsOpen="{x:Bind ViewModel.AnalysisError, Mode=OneWay, Converter={StaticResource NotEmptyToBool}}"
+                                 Message="{x:Bind ViewModel.AnalysisErrorText, Mode=OneWay}" />
                         <!-- 空状态：把可拖放这件事直接说出来，用户不必去找按钮 -->
                         <TextBlock Style="{StaticResource CaptionStyle}"
                                    Text="将视频文件拖放至窗口，或点击上方「选择视频」。"
@@ -107,8 +109,8 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="拖动选择区间（拖动手柄调整边界，拖动区间内部整体平移）"
                                    Style="{StaticResource FieldLabelStyle}" />
-                        <Button Grid.Column="1" Content="选择完整片段" FontSize="11" Padding="8,2"
-                                Style="{StaticResource ToolbarButtonStyle}" Click="SelectAll_Click" />
+                        <Button Grid.Column="1" Content="选择完整片段"
+                                Style="{StaticResource CompactButtonStyle}" Click="SelectAll_Click" />
                     </Grid>
 
                     <!-- 预览窗：跟随拖动实时换帧，位置即为当前起点 -->
@@ -118,22 +120,23 @@
                             HorizontalAlignment="Stretch">
                         <Grid>
                             <Image Source="{x:Bind ViewModel.PreviewFrame, Mode=OneWay, Converter={StaticResource BytesToImage}}"
-                                   Stretch="Uniform" MaxHeight="220" MinHeight="150"
+                                   Stretch="Uniform" MaxHeight="220" MinHeight="120"
                                    HorizontalAlignment="Center" />
-                            <!-- 取不到帧时给出明确说明，而不是留一块空白让人猜 -->
+                            <!-- 取不到帧时给出明确说明，而不是留一块空白让人猜。
+                                 与下方的加载圈互斥：否则「预览不可用」和转圈会同时出现，自相矛盾。 -->
                             <TextBlock Text="预览不可用" Style="{StaticResource CaptionStyle}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Visibility="{x:Bind ViewModel.PreviewFrame, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}, ConverterParameter=invert}" />
+                                       Visibility="{x:Bind ViewModel.ShowNoPreview, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                             <ProgressRing IsActive="{x:Bind ViewModel.PreviewLoading, Mode=OneWay}"
                                           Width="24" Height="24" HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" />
+                                          VerticalAlignment="Center"
+                                          Visibility="{x:Bind ViewModel.PreviewLoading, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                             <!-- 帧时间戳：让用户知道看到的是哪一刻，而不是以为它就是起点精确画面 -->
                             <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                     Margin="0,0,8,6" CornerRadius="4" Padding="6,2"
                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                 <TextBlock Text="{x:Bind ViewModel.PreviewCaption, Mode=OneWay}"
-                                           FontSize="11" FontFamily="Consolas"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           Style="{StaticResource MonoTextStyle}" />
                             </Border>
                         </Grid>
                     </Border>
@@ -201,7 +204,8 @@
         </Border>
 
         <!-- ==================== 参数侧栏 ==================== -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="360"
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0"
+                      Width="{StaticResource SidePanelWidth}"
                       VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                       HorizontalScrollMode="Disabled">
             <StackPanel Spacing="12">
@@ -209,7 +213,7 @@
                 <!-- 切割方式 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="切割方式" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="切割方式" Style="{StaticResource CardTitleStyle}" />
                         <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Modes}"
                                   DisplayMemberPath="Label"
                                   SelectedItem="{x:Bind ViewModel.SelectedMode, Mode=TwoWay}" />
@@ -221,7 +225,7 @@
                 <!-- 旋转方向 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="旋转方向" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="旋转方向" Style="{StaticResource CardTitleStyle}" />
                         <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Rotations}"
                                   DisplayMemberPath="Label"
                                   SelectedItem="{x:Bind ViewModel.SelectedRotation, Mode=TwoWay}" />
@@ -236,7 +240,7 @@
                          因此逐个绑到控件本身，而不是绑容器。 -->
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="重新编码时的设置" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="重新编码时的设置" Style="{StaticResource CardTitleStyle}" />
                             <TextBlock Text="（仅在选用「精确切割」时生效）" Style="{StaticResource CaptionStyle}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
@@ -295,7 +299,7 @@
                 <!-- 输出 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="输出" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="输出" Style="{StaticResource CardTitleStyle}" />
                         <StackPanel Spacing="4">
                             <TextBlock Text="输出格式" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Containers}"
@@ -345,7 +349,7 @@
                 <!-- 校验与其它 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="检查与字幕" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="检查与字幕" Style="{StaticResource CardTitleStyle}" />
                         <CheckBox Content="完成后校验（时长、音画同步、是否可解码）"
                                   IsChecked="{x:Bind ViewModel.VerifyOutput, Mode=TwoWay}"
                                   ToolTipService.ToolTip="校验未通过时不会留下不完整的文件" />
@@ -360,7 +364,8 @@
         </ScrollViewer>
 
         <!-- ==================== 底部操作栏 ==================== -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}" Padding="12">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}"
+                Padding="{StaticResource BottomBarPadding}">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -368,9 +373,14 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Button Content="开始裁剪" Style="{StaticResource AccentButtonStyle}" Padding="28,8"
-                        Command="{x:Bind ViewModel.StartCommand}" />
+                <Button Content="开始裁剪" Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{x:Bind ViewModel.StartCommand}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
+                </Button>
                 <Button Grid.Column="1" Content="取消" Command="{x:Bind ViewModel.CancelCommand}"
+                        MinWidth="{StaticResource SmallButtonMinWidth}"
                         IsEnabled="{x:Bind ViewModel.CanCancel, Mode=OneWay}" />
 
                 <StackPanel Grid.Column="2" Spacing="4">
@@ -379,11 +389,13 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold"
+                                   Style="{StaticResource CaptionStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProgressDetail, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis" />
                     </Grid>
-                    <ProgressBar Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Maximum="100" Height="4"
+                    <ProgressBar Value="{x:Bind ViewModel.Progress, Mode=OneWay}" Maximum="100"
+                                 Height="{StaticResource ProgressBarThickness}"
                                  IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}" />
                     <Grid ColumnSpacing="12"
                           Visibility="{x:Bind ViewModel.HasProgressInfo, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
@@ -399,9 +411,10 @@
                         <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.EtaText, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" HorizontalAlignment="Right" />
                     </Grid>
-                    <InfoBar IsClosable="False"
+                    <InfoBar IsClosable="True"
                              IsOpen="{x:Bind ViewModel.HasResult, Mode=OneWay}"
                              Severity="{x:Bind ViewModel.ResultOk, Mode=OneWay, Converter={StaticResource ResultOkToSeverity}}"
+                             Title="{x:Bind ViewModel.ResultTitle, Mode=OneWay}"
                              Message="{x:Bind ViewModel.ResultText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>

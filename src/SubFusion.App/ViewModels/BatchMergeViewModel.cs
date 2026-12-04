@@ -51,7 +51,24 @@ public sealed partial class BatchFolderRowViewModel : ObservableObject
 
     public bool Running => StatusTag == "running";
 
-    partial void OnStatusTagChanged(string value) => OnPropertyChanged(nameof(Running));
+    /// <summary>
+    /// 与状态色配套的字形。颜色不能是唯一的区分信号：
+    /// 色觉障碍或投影环境下，状态胶囊几乎是同一个颜色，必须再给一个形状线索。
+    /// </summary>
+    public string StatusGlyph => StatusTag switch
+    {
+        "done" => "\uE73E",      // 对勾
+        "failed" => "\uE783",    // 错误
+        "skipped" => "\uE738",   // 跳过
+        "running" => "\uE895",   // 同步中
+        _ => "\uE823",           // 等待（时钟）
+    };
+
+    partial void OnStatusTagChanged(string value)
+    {
+        OnPropertyChanged(nameof(Running));
+        OnPropertyChanged(nameof(StatusGlyph));
+    }
 
     public void MarkRunning()
     {
@@ -193,6 +210,11 @@ public sealed partial class BatchMergeViewModel : ObservableObject
     [ObservableProperty] private bool scanning;
     [ObservableProperty] private string scanSummary = "";
     [ObservableProperty] private string scanError = "";
+
+    /// <summary>扫描失败时补一句下一步动作，只报原因用户不知道该重扫还是换目录。</summary>
+    public string ScanErrorText => ScanError.Length == 0
+        ? ""
+        : ScanError + "\n确认目录存在且有访问权限后，点「重新扫描」再试一次。";
 
     /// <summary>待合并的文件夹行（顺序即执行顺序）。</summary>
     public ObservableCollection<BatchFolderRowViewModel> Rows { get; } = new();
@@ -360,6 +382,9 @@ public sealed partial class BatchMergeViewModel : ObservableObject
     [ObservableProperty] private string resultText = "";
     [ObservableProperty] private bool hasResult;
     [ObservableProperty] private bool resultOk;
+
+    /// <summary>结果标题：成功与失败用不同措辞，横幅本身才读得出结论。</summary>
+    public string ResultTitle => ResultOk ? "批量合并完成" : "批量合并未完成";
 
     partial void OnIsRunningChanged(bool value)
     {

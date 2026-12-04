@@ -30,6 +30,12 @@ public sealed class MergeReasonGroupViewModel
     /// <summary>true 表示这一组会导致视频重新编码，界面应使用警示色。</summary>
     public bool IsLossy { get; }
 
+    /// <summary>
+    /// 与 <see cref="IsLossy"/> 配套的图标。颜色不能是唯一的区分信号：
+    /// 色觉障碍或投影环境下，黄蓝两种标题色几乎没有差别，必须再给一个形状线索。
+    /// </summary>
+    public string StatusGlyph => IsLossy ? "\uE7BA" : "\uE73E";
+
     public string CountText { get; }
 
     public ObservableCollection<string> Details { get; } = new();

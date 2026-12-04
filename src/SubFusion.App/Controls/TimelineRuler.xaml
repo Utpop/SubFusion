@@ -6,7 +6,8 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    IsTabStop="False">
+    IsTabStop="True"
+    TabIndex="0">
 
     <!--
       时间轴选择条：整条轨道表示整个文件的时长，
@@ -22,7 +23,9 @@
           PointerReleased="OnPointerReleased"
           PointerCanceled="OnPointerReleased"
           PointerCaptureLost="OnPointerReleased"
-          SizeChanged="OnSizeChanged">
+          SizeChanged="OnSizeChanged"
+          KeyDown="OnKeyDown"
+          IsTabStop="True">
 
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -40,13 +43,13 @@
                 HorizontalAlignment="Left" />
 
         <!-- 起点手柄 -->
-        <Border x:Name="StartHandle" Width="10" CornerRadius="5" HorizontalAlignment="Left"
+        <Border x:Name="StartHandle" Width="16" CornerRadius="5" HorizontalAlignment="Left"
                 Background="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
                 BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2"
                 ToolTipService.ToolTip="拖动调整起点" />
 
         <!-- 终点手柄 -->
-        <Border x:Name="EndHandle" Width="10" CornerRadius="5" HorizontalAlignment="Left"
+        <Border x:Name="EndHandle" Width="16" CornerRadius="5" HorizontalAlignment="Left"
                 Background="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
                 BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2"
                 ToolTipService.ToolTip="拖动调整终点" />
@@ -55,13 +58,14 @@
         <Canvas x:Name="TickLayer" Height="10" VerticalAlignment="Center" IsHitTestVisible="False" />
 
         <!-- 刻度文字：起点 / 终点 / 总长 -->
+        <!-- 刻度文字：11px 是刻度上的正式档位（MicroSize），不是随手写的字面值 -->
         <Grid Grid.Row="1" Margin="0,0,0,0">
             <TextBlock x:Name="StartLabel" HorizontalAlignment="Left" VerticalAlignment="Center"
-                       FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                       Style="{StaticResource CaptionStyle}" FontSize="{StaticResource MicroSize}" />
             <TextBlock x:Name="EndLabel" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                       Style="{StaticResource CaptionStyle}" FontSize="{StaticResource MicroSize}" />
             <TextBlock x:Name="TotalLabel" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                       Style="{StaticResource CaptionStyle}" FontSize="{StaticResource MicroSize}" />
         </Grid>
     </Grid>
 </UserControl>

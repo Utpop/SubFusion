@@ -21,7 +21,14 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
-    <!-- 分组标题 -->
+    <!-- 卡片主标题：与正文 14px 拉开层级（20 对 14） -->
+    <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource SubtitleSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!-- 卡片内次级分组标题 -->
     <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{StaticResource SectionTitleSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -41,12 +48,15 @@
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
-    <!-- 数值 / 路径等等宽文本 -->
+    <!-- 数值 / 路径等等宽文本。
+         字体回退链里带中文字体：Consolas 没有汉字字形，纯 Consolas 遇到中文错误
+         日志会掉到更差的回退字体上。 -->
     <Style x:Key="MonoTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Consolas" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, 微软雅黑" />
+        <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
@@ -66,10 +76,39 @@
         <Setter Property="Padding" Value="12" />
     </Style>
 
+    <!-- 危险区域：删除源文件这类不可逆开关的容器。
+         只靠文案提示「会删除」不够，容器本身也要有区别于普通分组的视觉重量。 -->
+    <Style x:Key="DangerSurfaceStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource StatusDangerTintBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource StatusDangerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+
     <!-- 工具条按钮：比默认按钮更紧凑，用于列表/工具条区域 -->
     <Style x:Key="ToolbarButtonStyle" TargetType="Button">
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="MinHeight" Value="32" />
+    </Style>
+
+    <!-- 行内小按钮：需要比工具条更窄，但不能低于 32px 命中高度。
+         页面里不要再内联覆盖 Padding/FontSize——那会让按钮掉到 19px 高。 -->
+    <Style x:Key="CompactButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+    </Style>
+
+    <!-- 危险动作按钮：与同级的安全动作在视觉上分开 -->
+    <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource StatusDangerBrush}" />
+    </Style>
+
+    <!-- 主操作按钮：五页共用，宽度交给内容与 MinWidth，不再各页调 padding -->
+    <Style x:Key="PrimaryActionButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Setter Property="Padding" Value="{StaticResource PrimaryButtonPadding}" />
+        <Setter Property="MinWidth" Value="120" />
     </Style>
 
     <!-- 列表行：统一行高与内边距，禁用横向拉伸留白问题 -->
@@ -82,7 +121,7 @@
 
     <!-- 空状态：居中标题 + 说明 + 一个主操作 -->
     <Style x:Key="EmptyStateTitleStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="{StaticResource SubtitleSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>

@@ -49,6 +49,20 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 }
 
 /// <summary>
+/// bool → Visibility 取反（false 显示）。给「某开关关着时才出现的提示」用。
+/// 与 <see cref="BoolToVisibilityConverter"/> 的 ConverterParameter=invert 等价，
+/// 单独成类是因为 x:Bind 的 ConverterParameter 只能写字面量，无法跟随后续改动。
+/// </summary>
+public sealed class BoolNegateToVisibleConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language)
+        => value is bool b && b ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+        => value is Visibility v && v == Visibility.Collapsed;
+}
+
+/// <summary>
 /// bool → bool 取反。用于把「某开关开着」映射到「另一个控件应禁用」这类
 /// IsEnabled 绑定——IsEnabled 只接受 bool，把返回 Visibility 的转换器接上去
 /// 会在运行期抛类型转换异常。

@@ -370,7 +370,7 @@ $env:TMP = $tmp; $env:TEMP = $tmp
 
 ## 6. 测试
 
-`SelfTest` 是唯一测试入口。完整模式 **793 项断言**全部通过（`--skip-e2e` 跳过 B 组真实编码，**779 项**）。
+`SelfTest` 是唯一测试入口。完整模式 **798 项断言**全部通过（`--skip-e2e` 跳过 B 组真实编码，**784 项**）。
 
 | 分组 | 内容 |
 | --- | --- |
@@ -611,7 +611,8 @@ dotnet msbuild src/SubFusion.App/SubFusion.App.csproj -t:ComputeFilesToPublish `
   - 两道防线：C 组新增「资源引用完整性」断言（扫全部 XAML，比对 `x:Key` 定义 + 框架白名单，
     并反向检查模板用到的每个转换器都已登记）；`--subs-dialog-e2e` 钩子则真的把对话框
     弹出来、强制一次布局、数**真实容器**（不是数据源计数——`Items.Count` 在模板炸掉时照样是对的）。
-- **改配置**：`AppSettings` 加属性 + `Read`/`Save` 各一行；设置页相应加控件。
+- **改配置**：`AppSettings` 加属性 + `Read`/`Save` 各一行，并在 `ResetToDefaults` 补默认值；控件加在**功能页**上。
+  设置页只放全局项（主题 / ffmpeg 路径 / 配置文件），功能参数不再进设置页——一个值两个入口必然不同步。
 - **并发/子进程**：保持「有界并发 + 取消即 Kill 整棵进程树 + 等管道收尾」三条。
 - **取消语义**：引擎在任何"把子进程结果当作失败"的判断前都必须先
   `ThrowIfCancellationRequested()`——被 Kill 的进程退出码没有意义，探测结果也会被记成"已取消"。

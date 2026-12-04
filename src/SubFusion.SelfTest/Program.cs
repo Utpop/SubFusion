@@ -2534,18 +2534,29 @@ internal static partial class Program
             // 用户反而找不到该点哪里。XAML 对这种退化完全不报错，只能靠结构断言兜住。
             if (mergePage is not null)
             {
+                // 差异列表必须限高，否则条数与输入文件数成正比，整张卡能把右栏撑成几千像素。
+                //
+                // 限高的手段改过：早先是嵌套一个 ScrollViewer（MaxHeight=320），但内层滚动会
+                // 劫持滚轮——想滚到下面的「输出位置」得先滚穿整段差异列表。现在改成
+                // ItemsControl 绑 MaxHeight 属性 + 「展开全部」切换，列表本身不再滚动。
+                // 断言因此改为：包裹差异列表的元素必须带 MaxHeight 绑定。
                 int reasonsAt = mergePage.IndexOf("ViewModel.ReasonGroups", StringComparison.Ordinal);
-                int scrollAt = reasonsAt < 0
+                int itemAt = reasonsAt < 0
                     ? -1
-                    : mergePage.LastIndexOf("<ScrollViewer", reasonsAt, StringComparison.Ordinal);
-                int tagEnd = scrollAt < 0 ? -1 : mergePage.IndexOf('>', scrollAt);
-                string openTag = scrollAt >= 0 && tagEnd > scrollAt ? mergePage[scrollAt..(tagEnd + 1)] : "";
-                Check("S30 策略差异列表放在限高滚动区内（不随条数无限拉长）",
+                    : mergePage.LastIndexOf("<ItemsControl", reasonsAt, StringComparison.Ordinal);
+                int tagEnd = itemAt < 0 ? -1 : mergePage.IndexOf('>', itemAt);
+                string openTag = itemAt >= 0 && tagEnd > itemAt ? mergePage[itemAt..(tagEnd + 1)] : "";
+                Check("S30 策略差异列表限高（不随条数无限拉长）",
                       openTag.Contains("MaxHeight=", StringComparison.Ordinal) &&
-                      openTag.Contains("VerticalScrollBarVisibility=\"Auto\"", StringComparison.Ordinal),
-                      scrollAt < 0
-                          ? "找不到包裹差异列表的 ScrollViewer"
+                      !openTag.Contains("<ScrollViewer", StringComparison.Ordinal),
+                      itemAt < 0
+                          ? "找不到包裹差异列表的 ItemsControl"
                           : "开标签：" + openTag.Replace("\r", " ").Replace("\n", " "));
+                // 展开/收起必须有对应实现，否则限高就变成了「看不到全部差异」
+                Check("S30b 差异列表提供展开与收起",
+                      mergePage.Contains("ReasonListMaxHeight", StringComparison.Ordinal) &&
+                      mergePage.Contains("ToggleReasonExpandCommand", StringComparison.Ordinal),
+                      "限高但不给展开入口，等于把超出部分藏起来");
             }
 
             string? exporter = FindCoreFile(Path.Combine("Merge", "GroupFolderExporter.cs"));

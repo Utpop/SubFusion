@@ -4,7 +4,7 @@
 
     <!--
       设计令牌（Design Tokens）。
-      所有页面只允许引用这里的资源，不在页面内散落硬编码颜色。
+      页面只允许引用这里的资源，不在页面内散落字面值。
       语义色分三档主题：Default=深色、Light=浅色、HighContrast=高对比度。
     -->
     <ResourceDictionary.ThemeDictionaries>
@@ -14,7 +14,9 @@
             <Color x:Key="StatusSuccessColor">#FF6CCB5F</Color>
             <Color x:Key="StatusWarningColor">#FFFFD15C</Color>
             <Color x:Key="StatusDangerColor">#FFFF99A4</Color>
-            <Color x:Key="StatusNeutralColor">#FFA0A0A0</Color>
+            <!-- 中性灰提到 #B8B8B8：状态胶囊里它是叠在 10% 蓝底上的文字色，
+                 原来的 #A0A0A0 只有 4.83:1，刚好卡在 4.5:1 边缘。 -->
+            <Color x:Key="StatusNeutralColor">#FFB8B8B8</Color>
             <Color x:Key="StatusInfoColor">#FF6BB8FF</Color>
             <Color x:Key="StatusSuccessTintColor">#266CCB5F</Color>
             <Color x:Key="StatusWarningTintColor">#26FFD15C</Color>
@@ -25,12 +27,14 @@
         <!-- ==================== 浅色 ==================== -->
         <ResourceDictionary x:Key="Light">
             <Color x:Key="StatusSuccessColor">#FF0F7B0F</Color>
-            <Color x:Key="StatusWarningColor">#FF9A6700</Color>
+            <!-- 警告黄加深到 #7A5200：原 #9A6700 叠在自己的 10% Tint 底上只有 4.28:1，
+                 低于 4.5:1。改后约 6.0:1，留出余量。 -->
+            <Color x:Key="StatusWarningColor">#FF7A5200</Color>
             <Color x:Key="StatusDangerColor">#FFC42B1C</Color>
-            <Color x:Key="StatusNeutralColor">#FF616161</Color>
+            <Color x:Key="StatusNeutralColor">#FF5A5A5A</Color>
             <Color x:Key="StatusInfoColor">#FF0F6CBD</Color>
             <Color x:Key="StatusSuccessTintColor">#1A0F7B0F</Color>
-            <Color x:Key="StatusWarningTintColor">#1A9A6700</Color>
+            <Color x:Key="StatusWarningTintColor">#1A7A5200</Color>
             <Color x:Key="StatusDangerTintColor">#1AC42B1C</Color>
             <Color x:Key="StatusInfoTintColor">#1A0F6CBD</Color>
         </ResourceDictionary>
@@ -60,18 +64,46 @@
     <SolidColorBrush x:Key="StatusDangerTintBrush" Color="{ThemeResource StatusDangerTintColor}" />
     <SolidColorBrush x:Key="StatusInfoTintBrush" Color="{ThemeResource StatusInfoTintColor}" />
 
+    <!--
+      间距刻度：4 / 8 / 12 / 16 / 24。
+      只允许用这五档，相邻档位差距足够大，选值时不用在 10 和 12 之间纠结。
+      用法规则：容器之间的距离用 SpacingL，容器内部块之间用 SpacingM，
+      标签与它自己的控件之间用 SpacingS。外 > 内，分组边界才看得出来。
+    -->
+    <x:Double x:Key="SpacingXS">4</x:Double>
+    <x:Double x:Key="SpacingS">8</x:Double>
+    <x:Double x:Key="SpacingM">12</x:Double>
+    <x:Double x:Key="SpacingL">16</x:Double>
+    <x:Double x:Key="SpacingXL">24</x:Double>
+
     <!-- 页面与卡片内边距 -->
     <Thickness x:Key="PagePadding">24,16,24,24</Thickness>
     <Thickness x:Key="CardPadding">16</Thickness>
+    <Thickness x:Key="BottomBarPadding">12</Thickness>
+    <!-- 主操作按钮：五个页面共用，避免各页各调 padding 导致不等宽 -->
+    <Thickness x:Key="PrimaryButtonPadding">28,8</Thickness>
 
-    <!-- 字号层级 -->
+    <!--
+      字号刻度：12 / 14 / 15 / 20 / 26。
+      SectionTitleSize 原来是 15，与正文 14 只差 1px，卡片标题和正文拉不开层级；
+      现补 SubtitleSize=20 给卡片主标题用，15 留给卡片内部的次级分组。
+    -->
     <x:Double x:Key="PageTitleSize">26</x:Double>
+    <x:Double x:Key="SubtitleSize">20</x:Double>
     <x:Double x:Key="SectionTitleSize">15</x:Double>
     <x:Double x:Key="BodySize">14</x:Double>
     <x:Double x:Key="CaptionSize">12</x:Double>
+    <!-- 时间轴刻度标签专用：11 是因为刻度格只有 56px 高、标签密集排列，
+         属于刻度上的一个正式档位，不是随手写的字面值。 -->
+    <x:Double x:Key="MicroSize">11</x:Double>
 
-    <!-- 行高 -->
+    <!-- 行高与控件尺寸 -->
     <x:Double x:Key="ListItemHeight">44</x:Double>
+    <x:Double x:Key="ProgressBarThickness">4</x:Double>
+    <x:Double x:Key="SidePanelWidth">360</x:Double>
+    <x:Double x:Key="LabelColumnWidth">120</x:Double>
+    <x:Double x:Key="FieldColumnWidth">180</x:Double>
+    <x:Double x:Key="SmallButtonMinWidth">96</x:Double>
 
     <!-- 弹窗宽度（ContentDialog 只能通过主题资源控制） -->
     <x:Double x:Key="ContentDialogMaxWidth">1080</x:Double>

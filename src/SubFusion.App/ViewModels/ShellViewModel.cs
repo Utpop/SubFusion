@@ -36,6 +36,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Settings = new SettingsViewModel(settings, ui);
 
         Settings.Changed += (_, _) => OnSettingsChanged();
+        Settings.DefaultsReset += (_, _) => OnDefaultsReset();
         Settings.ToolsChanged += (_, _) => _ = RecheckToolsAsync();
         _tasks.Changed += (_, _) => RefreshStatusBar();
 
@@ -254,13 +255,27 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 设置页改了默认值：同步主题与两个工作区的默认参数。
-    /// 这里<不>重新定位外部工具——那会在每次改参数时都起一次 ffmpeg 子进程，
+    /// 设置页改了全局值：只同步主题。
+    ///
+    /// 这里<不>再调用各页面的 Initialize/ApplyDefaults——那会在用户切一次主题时
+    /// 把各页面上尚未落盘的临时调整（刚选好的编码、刚挑的输出目录）整体回滚成默认值，
+    /// 用户会以为「换个主题，我的设置全没了」。功能参数只属于各自页面，
+    /// 设置页不做入口，也就不需要往页面方向推送。
+    ///
+    /// 也不在这里重新定位外部工具——那会在每次改参数时都起一次 ffmpeg 子进程，
     /// 工具路径变化走 <see cref="SettingsViewModel.ToolsChanged"/> 单独处理。
     /// </summary>
     private void OnSettingsChanged()
     {
         Theme = _settings.Theme;
+    }
+
+    /// <summary>
+    /// 用户显式点了「恢复出厂默认值」：这是唯一需要把默认值推回各页面的时机。
+    /// 与 <see cref="OnSettingsChanged"/> 分开，避免普通全局设置改动误伤页面上的临时调整。
+    /// </summary>
+    private void OnDefaultsReset()
+    {
         Subtitle.ReloadFromSettings();
         Merge.Initialize();
         BatchMerge.Initialize();

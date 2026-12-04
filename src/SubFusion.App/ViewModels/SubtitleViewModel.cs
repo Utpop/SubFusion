@@ -101,6 +101,35 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
     [ObservableProperty] private bool matchEngineV2 = true;
     [ObservableProperty] private string matchStrictness = "标准";
 
+    /// <summary>
+    /// 严格度的下拉选项。早先在页面里内联写了三个 &lt;x:String&gt;，与设置页各写一份，
+    /// 改文案要改两处；这里统一成一份，两处都绑它。
+    /// </summary>
+    public IReadOnlyList<string> StrictnessOptions { get; } = new[] { "严格", "标准", "宽松" };
+
+    /// <summary>下拉选中项。与 <see cref="MatchStrictness"/> 双向同步。</summary>
+    public string SelectedStrictness
+    {
+        get => StrictnessOptions.Contains(MatchStrictness) ? MatchStrictness : "标准";
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || value == MatchStrictness) return;
+            MatchStrictness = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 三档分别改变什么。用户看不到这行就只能盲选——
+    /// 「严格/宽松」这种词本身不携带任何可操作的信息。
+    /// </summary>
+    public string StrictnessHint => MatchStrictness switch
+    {
+        "严格" => "严格：只挂证据充分的（集号、时长、片源都对得上），漏挂最少但最保守。",
+        "宽松" => "宽松：尽量多挂，接受少量需要人工复核的结果。首次使用某批素材时先用它试探。",
+        _ => "标准：默认档位，证据够就自动挂，模棱两可的进下方「疑似匹配」等你确认。",
+    };
+
     /// <summary>疑似匹配（证据够但不足以自动挂载）。</summary>
     public ObservableCollection<SuggestionRowViewModel> Suggestions { get; } = new();
 
@@ -147,6 +176,8 @@ public sealed partial class SubtitleViewModel : ObservableObject, IBatchEvents
     /// </summary>
     partial void OnMatchStrictnessChanged(string value)
     {
+        OnPropertyChanged(nameof(SelectedStrictness));
+        OnPropertyChanged(nameof(StrictnessHint));
         if (_loading || IsRunning) return;
         if (_videos.Count > 0 || _subs.Count > 0) Rematch();
     }

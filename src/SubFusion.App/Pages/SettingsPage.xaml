@@ -7,6 +7,12 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <!--
+      设置页只保留「真正的全局项」：主题、外部工具、配置文件。
+      字幕 / 视频合并 / 批量合并 / 裁剪 / 压制各自的参数一律在各功能页里调，
+      由各自 ViewModel 的 ApplyToSettings 落盘——这里再放一份就是同一个值两个入口，
+      改一边另一边不同步，用户会以为设置没生效。
+    -->
     <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -15,7 +21,7 @@
 
         <StackPanel Grid.Row="0" Spacing="2">
             <TextBlock Text="设置" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="此处的修改将自动保存，下次启动程序时依然有效；各功能页面会立即应用。"
+            <TextBlock Text="这里只有全局设置：主题、媒体工具、配置文件。各功能页的编码、输出、字幕等参数请到对应页面调整，改动会自动记住。"
                        Style="{StaticResource PageSubtitleStyle}" />
         </StackPanel>
 
@@ -23,10 +29,10 @@
                       HorizontalScrollMode="Disabled">
             <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
 
-                <!-- ==================== 外观 ==================== -->
+                <!-- ==================== 外观与主题 ==================== -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="外观与主题" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="外观与主题" Style="{StaticResource CardTitleStyle}" />
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120" />
@@ -47,13 +53,12 @@
                 <!-- ==================== 媒体工具 ==================== -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="媒体工具" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="媒体工具" Style="{StaticResource CardTitleStyle}" />
 
                         <Grid ColumnSpacing="12" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -85,7 +90,7 @@
                             <StackPanel Spacing="4">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="{x:Bind ViewModel.ToolReady, Mode=OneWay, Converter={StaticResource BoolToGlyph}}"
-                                              FontSize="13" VerticalAlignment="Center"
+                                              FontSize="{StaticResource CaptionSize}" VerticalAlignment="Center"
                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <TextBlock Text="{x:Bind ViewModel.ToolStatusText, Mode=OneWay}" FontSize="12" />
                                 </StackPanel>
@@ -96,245 +101,18 @@
                     </StackPanel>
                 </Border>
 
-                <!-- ==================== 字幕合并默认值 ==================== -->
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="字幕合并 · 默认设置" Style="{StaticResource SectionTitleStyle}" />
-
-                        <Grid ColumnSpacing="12" RowSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="180" />
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <TextBlock Grid.Row="0" Text="输出格式" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.Containers}"
-                                      SelectedItem="{x:Bind ViewModel.Container, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="字幕方式" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="0" Grid.Column="3" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.Modes}"
-                                      SelectedItem="{x:Bind ViewModel.Mode, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <TextBlock Grid.Row="1" Text="视频编码方式" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.Vcodecs}"
-                                      SelectedItem="{x:Bind ViewModel.Vcodec, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="音频编码方式" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="1" Grid.Column="3" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.Acodecs}"
-                                      SelectedItem="{x:Bind ViewModel.Acodec, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <TextBlock Grid.Row="2" Text="画质（数值越小越清晰，文件体积越大）" Style="{StaticResource FieldLabelStyle}" />
-                            <NumberBox Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="51" SmallChange="1"
-                                       SpinButtonPlacementMode="Compact"
-                                       Value="{x:Bind ViewModel.Crf, Mode=TwoWay}" />
-                            <TextBlock Grid.Row="2" Grid.Column="2" Text="编码速度" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="2" Grid.Column="3" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.Presets}"
-                                      SelectedItem="{x:Bind ViewModel.Preset, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <TextBlock Grid.Row="3" Text="并发处理数" Style="{StaticResource FieldLabelStyle}" />
-                            <NumberBox Grid.Row="3" Grid.Column="1" Minimum="1" Maximum="4" SmallChange="1"
-                                       SpinButtonPlacementMode="Compact"
-                                       Value="{x:Bind ViewModel.Workers, Mode=TwoWay}" />
-                            <TextBlock Grid.Row="3" Grid.Column="2" Text="文件名后缀" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBox Grid.Row="3" Grid.Column="3" Text="{x:Bind ViewModel.Suffix, Mode=TwoWay}"
-                                     PlaceholderText="例如 _sub" />
-
-                            <TextBlock Grid.Row="4" Text="字幕匹配严格度" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch"
-                                      SelectedItem="{x:Bind ViewModel.MatchStrictness, Mode=TwoWay}">
-                                <x:String>严格</x:String>
-                                <x:String>标准</x:String>
-                                <x:String>宽松</x:String>
-                            </ComboBox>
-                        </Grid>
-
-                        <StackPanel Spacing="2">
-                            <CheckBox Content="自动修正字幕乱码（转为通用编码）" IsChecked="{x:Bind ViewModel.ConvertEncoding, Mode=TwoWay}" />
-                            <CheckBox Content="包含子文件夹中的文件" IsChecked="{x:Bind ViewModel.Recursive, Mode=TwoWay}" />
-                            <CheckBox Content="保留视频中原有的字幕" IsChecked="{x:Bind ViewModel.KeepExistingSubs, Mode=TwoWay}" />
-                            <CheckBox Content="保留文件的标题、作者等信息" IsChecked="{x:Bind ViewModel.KeepMetadata, Mode=TwoWay}" />
-                            <CheckBox Content="同名时直接覆盖，不再询问" IsChecked="{x:Bind ViewModel.Overwrite, Mode=TwoWay}" />
-                            <CheckBox Content="完成后校验文件完整性" IsChecked="{x:Bind ViewModel.Verify, Mode=TwoWay}" />
-                            <CheckBox Content="烧录硬字幕时包含全部字幕轨" IsChecked="{x:Bind ViewModel.HardMulti, Mode=TwoWay}" />
-                            <CheckBox Content="完成后用新文件替换原视频（将删除原文件）" IsChecked="{x:Bind ViewModel.ReplaceSource, Mode=TwoWay}" />
-                        </StackPanel>
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="默认输出目录" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBox Grid.Column="1" Text="{x:Bind ViewModel.OutputDir, Mode=TwoWay}"
-                                     PlaceholderText="留空则在每次任务时选择" />
-                            <Button Grid.Column="2" Content="浏览…" Style="{StaticResource ToolbarButtonStyle}"
-                                    Command="{x:Bind ViewModel.ChooseSubtitleOutputDirCommand}" />
-                        </Grid>
-                        <CheckBox Content="添加文件时自动将输出位置设为文件所在目录"
-                                  IsChecked="{x:Bind ViewModel.SyncOutputDir, Mode=TwoWay}" />
-                    </StackPanel>
-                </Border>
-
-                <!-- ==================== 视频合并默认值 ==================== -->
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="视频合并 · 默认设置" Style="{StaticResource SectionTitleStyle}" />
-
-                        <Grid ColumnSpacing="12" RowSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="180" />
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <TextBlock Grid.Row="0" Text="输出格式" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.MergeContainers}"
-                                      SelectedItem="{x:Bind ViewModel.MergeContainer, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="视频编码方式" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="0" Grid.Column="3" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.MergeCodecs}"
-                                      SelectedItem="{x:Bind ViewModel.MergeCodec, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <TextBlock Grid.Row="1" Text="画质（数值越小越清晰，文件体积越大）" Style="{StaticResource FieldLabelStyle}" />
-                            <NumberBox Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="51" SmallChange="1"
-                                       SpinButtonPlacementMode="Compact"
-                                       Value="{x:Bind ViewModel.MergeCrf, Mode=TwoWay}" />
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="编码速度" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="1" Grid.Column="3" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.Presets}"
-                                      SelectedItem="{x:Bind ViewModel.MergePreset, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <TextBlock Grid.Row="2" Text="分辨率适配" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.MergeFits}"
-                                      SelectedItem="{x:Bind ViewModel.MergeFit, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <TextBlock Grid.Row="2" Grid.Column="2" Text="音频处理" Style="{StaticResource FieldLabelStyle}" />
-                            <ComboBox Grid.Row="2" Grid.Column="3" HorizontalAlignment="Stretch"
-                                      ItemsSource="{x:Bind ViewModel.MergeAudios}"
-                                      SelectedItem="{x:Bind ViewModel.MergeAudio, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind Converter={StaticResource TechLabel}}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
-
-                        <StackPanel Spacing="2">
-                            <CheckBox Content="视频参数不一致时自动重新编码后再合并"
-                                      IsChecked="{x:Bind ViewModel.MergeAllowReencode, Mode=TwoWay}" />
-                            <CheckBox Content="输出 MKV 时自动生成章节（每段一章）"
-                                      IsChecked="{x:Bind ViewModel.MergeChapters, Mode=TwoWay}" />
-                            <CheckBox Content="完成后校验文件完整性"
-                                      IsChecked="{x:Bind ViewModel.MergeVerify, Mode=TwoWay}" />
-                        </StackPanel>
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="默认输出目录" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBox Grid.Column="1" Text="{x:Bind ViewModel.MergeOutputDir, Mode=TwoWay}"
-                                     IsEnabled="{x:Bind ViewModel.MergeFollowSourceDir, Mode=OneWay, Converter={StaticResource BoolNegate}}"
-                                     PlaceholderText="留空则保存到第一个视频所在目录" />
-                            <Button Grid.Column="2" Content="浏览…" Style="{StaticResource ToolbarButtonStyle}"
-                                    IsEnabled="{x:Bind ViewModel.MergeFollowSourceDir, Mode=OneWay, Converter={StaticResource BoolNegate}}"
-                                    Command="{x:Bind ViewModel.ChooseMergeOutputDirCommand}" />
-                        </Grid>
-                        <CheckBox Content="成品输出到源视频所在目录（推荐）"
-                                  IsChecked="{x:Bind ViewModel.MergeFollowSourceDir, Mode=TwoWay}"
-                                  ToolTipService.ToolTip="启用后，视频合并页的输出目录自动取列表首个视频所在目录；关闭后使用上方的固定目录。" />
-                    </StackPanel>
-                </Border>
-
                 <!-- ==================== 配置文件 ==================== -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="配置文件" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="配置文件" Style="{StaticResource CardTitleStyle}" />
                         <TextBlock Text="{x:Bind ViewModel.ConfigPath}" Style="{StaticResource MonoTextStyle}"
                                    IsTextSelectionEnabled="True" />
                         <TextBlock Style="{StaticResource CaptionStyle}"
-                                   Text="修改将自动保存到此文件；文件中其他无法识别的配置项将原样保留，不会丢失。" />
+                                   Text="所有页面的参数都会自动保存到这个文件；文件中其他无法识别的配置项将原样保留，不会丢失。" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button Content="打开所在目录" Style="{StaticResource ToolbarButtonStyle}"
                                     Command="{x:Bind ViewModel.OpenConfigFolderCommand}" />
-                            <Button Content="恢复默认参数" Style="{StaticResource ToolbarButtonStyle}"
+                            <Button Content="恢复出厂默认值" Style="{StaticResource ToolbarButtonStyle}"
                                     Command="{x:Bind ViewModel.ResetDefaultsCommand}" />
                         </StackPanel>
                     </StackPanel>

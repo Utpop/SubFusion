@@ -20,8 +20,18 @@ public sealed partial class CompressPage : Page
         InitializeComponent();
     }
 
+    /// <summary>
+    /// 页面级拖放要排除输入控件：否则把文件路径拖进「输出目录」输入框时，
+    /// 事件先被页面接走，当前素材被换掉。指针落在文本控件上就放弃接管。
+    /// </summary>
     private void Page_DragOver(object sender, DragEventArgs e)
     {
+        if (TrimPage.IsPointOverTextInput(e.OriginalSource))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            e.Handled = true;
+            return;
+        }
         e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.StorageItems)
             ? DataPackageOperation.Copy
             : DataPackageOperation.None;
@@ -29,7 +39,10 @@ public sealed partial class CompressPage : Page
     }
 
     private void Page_Drop(object sender, DragEventArgs e)
-        => CrashGuard.FireAndForget(() => DropAsync(e), "CompressPage_Drop");
+    {
+        if (TrimPage.IsPointOverTextInput(e.OriginalSource)) return;
+        CrashGuard.FireAndForget(() => DropAsync(e), "CompressPage_Drop");
+    }
 
     private async Task DropAsync(DragEventArgs e)
     {

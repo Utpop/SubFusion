@@ -81,12 +81,18 @@ public sealed partial class VideoCompressViewModel : ObservableObject
 
     [ObservableProperty] private bool analyzing;
     [ObservableProperty] private string analysisError = "";
+
+    /// <summary>错误提示要带一句下一步动作，只报「无法读取」用户不知道该换文件还是查文件。</summary>
+    public string AnalysisErrorText => AnalysisError.Length == 0
+        ? ""
+        : AnalysisError + "\n换个文件重试，或检查该文件是否已损坏。";
     [ObservableProperty] private string mediaInfoText = "";
 
     partial void OnInputPathChanged(string value)
     {
         OnPropertyChanged(nameof(HasInput));
         OnPropertyChanged(nameof(InputName));
+        OnPropertyChanged(nameof(StartBlockedReason));
         if (_loading) return;
         _ = LoadInputAsync();
     }
@@ -340,6 +346,29 @@ public sealed partial class VideoCompressViewModel : ObservableObject
 
     public IReadOnlyList<string> HardwareQualities { get; } = new[] { "speed", "balanced", "quality" };
 
+    /// <summary>
+    /// 硬件质量档的下拉展示。裸 token（speed / balanced / quality）在中文界面里
+    /// 是唯一一处英文原文，和旁边走 TechLabel 的下拉明显不是一套东西。
+    /// 值本身仍是 token，回写逻辑不受影响。
+    /// </summary>
+    public IReadOnlyList<LabeledOption> HardwareQualityOptions { get; } = new[]
+    {
+        new LabeledOption("speed", "速度优先（体积最大）"),
+        new LabeledOption("balanced", "均衡（推荐）"),
+        new LabeledOption("quality", "画质优先（最慢）"),
+    };
+
+    public LabeledOption? SelectedHardwareQuality
+    {
+        get => HardwareQualityOptions.FirstOrDefault(o => o.Value == HardwareQuality);
+        set
+        {
+            if (value is null || value.Value == HardwareQuality) return;
+            HardwareQuality = value.Value;
+            OnPropertyChanged();
+        }
+    }
+
     [ObservableProperty] private string hardwareQuality = "balanced";
 
     partial void OnHardwareQualityChanged(string value)
@@ -496,30 +525,73 @@ public sealed partial class VideoCompressViewModel : ObservableObject
     public bool UsesScaleFactor => Resize == CompressResize.Scale;
 
     /// <summary>
-    /// 目标长边候选。用 double 而不是 int：ComboBox.SelectedItem 双向绑到 double 属性，
-    /// 元素类型不一致时 WinUI 会在回写时抛类型转换异常。
+    /// 目标长边候选。用带标签的选项而不是裸 double：
+    /// 界面上「2160」没人知道是 4K 长边，而回写需要的是 double。
+    /// LabeledNumberOption 的 Value 保住类型，Label 负责显示。
     /// </summary>
-    public IReadOnlyList<double> LongEdges { get; } = new[] { 2160d, 1440d, 1080d, 720d, 480d, 360d };
+    public IReadOnlyList<LabeledNumberOption> LongEdgeOptions { get; } = new[]
+    {
+        new LabeledNumberOption(2160d, "2160（4K）"),
+        new LabeledNumberOption(1440d, "1440（2K）"),
+        new LabeledNumberOption(1080d, "1080（全高清）"),
+        new LabeledNumberOption(720d, "720（高清）"),
+        new LabeledNumberOption(480d, "480（标清）"),
+        new LabeledNumberOption(360d, "360（低清）"),
+    };
+
+    /// <summary>下拉选中项。与 <see cref="LongEdge"/> 双向同步，值本身仍是 double。</summary>
+    public LabeledNumberOption? SelectedLongEdge
+    {
+        get => LongEdgeOptions.FirstOrDefault(o => Math.Abs(o.Value - LongEdge) < 0.001);
+        set
+        {
+            if (value is null || Math.Abs(value.Value - LongEdge) < 0.001) return;
+            LongEdge = value.Value;
+            OnPropertyChanged();
+        }
+    }
 
     [ObservableProperty] private double longEdge = 1080;
     [ObservableProperty] private double scaleFactor = 2;
 
-    partial void OnLongEdgeChanged(double value) => RefreshPlan();
+    partial void OnLongEdgeChanged(double value)
+    {
+        OnPropertyChanged(nameof(SelectedLongEdge));
+        RefreshPlan();
+    }
+
     partial void OnScaleFactorChanged(double value) => RefreshPlan();
 
-    /// <summary>目标帧率；「保持原样」表示 0。</summary>
-    public IReadOnlyList<string> FrameRates { get; } = new[] { "保持原样", "60", "50", "30", "25", "24" };
-
-    [ObservableProperty] private string selectedFrameRate = "保持原样";
-
-    partial void OnSelectedFrameRateChanged(string value)
+    /// <summary>目标帧率；「保持原样」对应 0。</summary>
+    public IReadOnlyList<LabeledNumberOption> FrameRateOptions { get; private set; } = new[]
     {
-        FrameRate = value == "保持原样" ? 0
-            : double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double fps) ? fps : 0;
+        new LabeledNumberOption(0, "保持原样"),
+        new LabeledNumberOption(60, "60 fps"),
+        new LabeledNumberOption(50, "50 fps"),
+        new LabeledNumberOption(30, "30 fps"),
+        new LabeledNumberOption(25, "25 fps"),
+        new LabeledNumberOption(24, "24 fps"),
+    };
+
+    /// <summary>下拉选中项。比原来的字符串比较更稳：不受显示文本改动影响。</summary>
+    public LabeledNumberOption? SelectedFrameRateOption
+    {
+        get => FrameRateOptions.FirstOrDefault(o => Math.Abs(o.Value - FrameRate) < 0.001);
+        set
+        {
+            if (value is null || Math.Abs(value.Value - FrameRate) < 0.001) return;
+            FrameRate = value.Value;
+            OnPropertyChanged();
+        }
     }
 
     [ObservableProperty] private double frameRate;
-    partial void OnFrameRateChanged(double value) => RefreshPlan();
+
+    partial void OnFrameRateChanged(double value)
+    {
+        OnPropertyChanged(nameof(SelectedFrameRateOption));
+        RefreshPlan();
+    }
 
     [ObservableProperty] private bool reencodeAudio = true;
     [ObservableProperty] private double audioBitrate = 192;
@@ -545,6 +617,12 @@ public sealed partial class VideoCompressViewModel : ObservableObject
     [ObservableProperty] private string outputDirectory = "";
     [ObservableProperty] private string outputName = "";
     [ObservableProperty] private string outputPath = "";
+
+    partial void OnOutputPathChanged(string value)
+    {
+        OnPropertyChanged(nameof(StartBlockedReason));
+        StartCommand.NotifyCanExecuteChanged();
+    }
     [ObservableProperty] private bool verifyOutput = true;
     [ObservableProperty] private bool keepSubtitles;
 
@@ -808,13 +886,46 @@ public sealed partial class VideoCompressViewModel : ObservableObject
     [ObservableProperty] private string resultText = "";
     [ObservableProperty] private bool hasResult;
     [ObservableProperty] private bool resultOk;
+
+    /// <summary>结果标题：成功与失败用不同措辞，横幅本身才读得出结论。</summary>
+    public string ResultTitle => ResultOk ? "压制完成" : "压制未完成";
+
+    /// <summary>
+    /// 主按钮被禁用时的原因。按钮灰着却不说为什么，用户只会反复去点。
+    /// 空字符串表示按钮可用（ToolTip 为空等于不显示）。
+    /// </summary>
+    public string StartBlockedReason
+    {
+        get
+        {
+            if (IsRunning) return "正在压制中，完成或取消后才能再次开始。";
+            if (!HasInput) return "请先选择一个视频。";
+            if (OutputPath.Length == 0) return "请先指定输出位置。";
+            if (PlanError.Length > 0) return PlanError;
+            return "";
+        }
+    }
+
+    partial void OnPlanErrorChanged(string value) => OnPropertyChanged(nameof(StartBlockedReason));
     [ObservableProperty] private string activeEncoderText = "";
 
     public bool CanStart => !IsRunning && HasInput && OutputPath.Length > 0;
 
+    /// <summary>
+    /// 运行中禁用参数区。压制跑起来之后改「编码格式」界面会变、任务却按旧参数在跑，
+    /// 结束后的结果与界面显示对不上——用户会以为设置没生效。
+    /// </summary>
+    public bool InputsEnabled => !IsRunning;
+
+    /// <summary>禁用时把整栏压暗，一眼能看出「这些现在改不了」，而不是点了没反应。</summary>
+    public double InputsOpacity => IsRunning ? 0.6 : 1.0;
+
     partial void OnIsRunningChanged(bool value)
     {
         OnPropertyChanged(nameof(CanStart));
+        OnPropertyChanged(nameof(InputsEnabled));
+        OnPropertyChanged(nameof(InputsOpacity));
+        OnPropertyChanged(nameof(StartBlockedReason));
         StartCommand.NotifyCanExecuteChanged();
     }
 
@@ -1147,9 +1258,14 @@ public sealed partial class VideoCompressViewModel : ObservableObject
             LongEdge = double.TryParse(_settings.CompressLongEdge, NumberStyles.Float,
                 CultureInfo.InvariantCulture, out double edge) ? edge : 1080;
             FrameRate = _settings.CompressFrameRate;
-            SelectedFrameRate = FrameRate <= 0
-                ? "保持原样"
-                : FrameRate.ToString("0.###", CultureInfo.InvariantCulture);
+            // 下拉选中项由 SelectedFrameRateOption 从 FrameRate 反查，不需要单独赋值。
+            if (FrameRateOptions.All(o => Math.Abs(o.Value - FrameRate) > 0.001))
+            {
+                // 配置里存了一个不在候选表里的帧率：补进候选表，否则下拉框会显示空白。
+                FrameRateOptions = FrameRateOptions
+                    .Append(new LabeledNumberOption(FrameRate, FrameRate.ToString("0.###", CultureInfo.InvariantCulture) + " fps"))
+                    .ToList();
+            }
             ReencodeAudio = _settings.CompressReencodeAudio;
             AudioBitrate = _settings.CompressAudioBitrate;
             HardwareDecodeEnabled = _settings.CompressHardwareDecode;

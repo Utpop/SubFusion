@@ -168,6 +168,10 @@ public sealed class TaskCenter : ObservableObject
     public int FailedCount => Tasks.Count(t => t.State == TaskState.Failed);
     public int TotalCount => Tasks.Count;
 
+    /// <summary>已结束（完成/失败/取消）的任务数。「清除已结束任务」的确认文案要用。</summary>
+    public int FinishedCount => Tasks.Count(t =>
+        t.State is TaskState.Completed or TaskState.Failed or TaskState.Cancelled);
+
     /// <summary>新建任务记录（可在任意线程调用，返回的记录已加入集合）。</summary>
     public TaskRecord Add(TaskKind kind, string title, string inputSummary, string outputPath)
     {

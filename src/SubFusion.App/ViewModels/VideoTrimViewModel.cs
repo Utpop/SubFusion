@@ -71,6 +71,14 @@ public sealed partial class VideoTrimViewModel : ObservableObject
 
     [ObservableProperty] private bool analyzing;
     [ObservableProperty] private string analysisError = "";
+
+    /// <summary>
+    /// 错误提示里必须带一句「下一步该做什么」。只报「无法读取」用户只知道坏了，
+    /// 不知道是换文件还是查文件本身。
+    /// </summary>
+    public string AnalysisErrorText => AnalysisError.Length == 0
+        ? ""
+        : AnalysisError + "\n换个文件重试，或检查该文件是否已损坏。";
     [ObservableProperty] private string mediaInfoText = "";
     [ObservableProperty] private string keyframeText = "";
     [ObservableProperty] private string rotationText = "";
@@ -466,6 +474,15 @@ public sealed partial class VideoTrimViewModel : ObservableObject
     [ObservableProperty] private string previewCaption = "";
     [ObservableProperty] private bool previewLoading;
 
+    /// <summary>
+    /// 「预览不可用」只在「没有帧」且「不在加载中」时显示。
+    /// 早先两者各自独立判断，加载中会同时出现提示文字和转圈，自相矛盾。
+    /// </summary>
+    public bool ShowNoPreview => !PreviewLoading && PreviewFrame is null;
+
+    partial void OnPreviewLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowNoPreview));
+    partial void OnPreviewFrameChanged(byte[]? value) => OnPropertyChanged(nameof(ShowNoPreview));
+
     private CancellationTokenSource? _previewSource;
     private double _previewPendingSeconds = -1;
     private bool _previewBusy;
@@ -763,6 +780,9 @@ public sealed partial class VideoTrimViewModel : ObservableObject
     [ObservableProperty] private string progressText = "";
     [ObservableProperty] private string resultText = "";
     [ObservableProperty] private bool hasResult;
+
+    /// <summary>结果标题：成功与失败要用不同的措辞，横幅本身才读得出结论。</summary>
+    public string ResultTitle => ResultOk ? "裁剪完成" : "裁剪未完成";
     [ObservableProperty] private bool resultOk;
 
     partial void OnIsRunningChanged(bool value)

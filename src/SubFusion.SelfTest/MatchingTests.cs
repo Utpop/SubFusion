@@ -236,8 +236,12 @@ internal static partial class Program
 
         Check("W02 字幕页不再有裸浮点阈值输入框",
               !page.Contains("Minimum=\"0.4\"", StringComparison.Ordinal));
+        // 严格度选择器现在绑的是带说明文案的选项集合，不再直接绑字符串属性。
         Check("W03 字幕页有严格度选择器",
-              page.Contains("ViewModel.MatchStrictness", StringComparison.Ordinal));
+              page.Contains("ViewModel.SelectedStrictness", StringComparison.Ordinal) &&
+              page.Contains("ViewModel.StrictnessOptions", StringComparison.Ordinal));
+        Check("W03b 严格度带三档说明（否则用户只能盲选）",
+              page.Contains("ViewModel.StrictnessHint", StringComparison.Ordinal));
         Check("W04 字幕页有结构化匹配开关",
               page.Contains("ViewModel.MatchEngineV2", StringComparison.Ordinal));
         Check("W05 字幕页绑定疑似匹配集合",
@@ -248,11 +252,33 @@ internal static partial class Program
         Check("W07 疑似匹配区按有无内容显隐",
               page.Contains("ViewModel.HasSuggestions", StringComparison.Ordinal));
 
+        // 设置页只保留全局项（主题 / 媒体工具 / 配置文件）。功能参数一律在各功能页调整，
+        // 设置页再放一份就是同一个值两个入口。这两条守的是「重复设置不会被加回来」。
         string? settingsPage = FindAppFile(Path.Combine("Pages", "SettingsPage.xaml"));
-        Check("W08 设置页有严格度选择器",
-              settingsPage is not null && settingsPage.Contains("ViewModel.MatchStrictness", StringComparison.Ordinal));
-        Check("W09 设置页不再有裸浮点阈值输入框",
-              settingsPage is not null && !settingsPage.Contains("ViewModel.Threshold", StringComparison.Ordinal));
+        Check("W08 设置页不再重复字幕合并参数",
+              settingsPage is not null &&
+              !settingsPage.Contains("ViewModel.Container", StringComparison.Ordinal) &&
+              !settingsPage.Contains("ViewModel.Crf", StringComparison.Ordinal) &&
+              !settingsPage.Contains("ViewModel.MatchStrictness", StringComparison.Ordinal));
+        Check("W09 设置页不再重复视频合并参数",
+              settingsPage is not null &&
+              !settingsPage.Contains("ViewModel.MergeContainer", StringComparison.Ordinal) &&
+              !settingsPage.Contains("ViewModel.MergeCrf", StringComparison.Ordinal) &&
+              !settingsPage.Contains("ViewModel.MergeOutputDir", StringComparison.Ordinal));
+        Check("W09b 设置页保留全局项",
+              settingsPage is not null &&
+              settingsPage.Contains("ViewModel.IsSystemTheme", StringComparison.Ordinal) &&
+              settingsPage.Contains("ViewModel.FfmpegPath", StringComparison.Ordinal) &&
+              settingsPage.Contains("ViewModel.ConfigPath", StringComparison.Ordinal));
+        Check("W09c 功能参数仍可在各自页面调整",
+              page.Contains("ViewModel.Container", StringComparison.Ordinal) &&
+              page.Contains("ViewModel.Crf", StringComparison.Ordinal));
+        string? mergePage = FindAppFile(Path.Combine("Pages", "MergePage.xaml"));
+        Check("W09d 视频合并参数仍可在视频合并页调整",
+              mergePage is not null &&
+              mergePage.Contains("ViewModel.Container", StringComparison.Ordinal) &&
+              mergePage.Contains("ViewModel.Crf", StringComparison.Ordinal) &&
+              mergePage.Contains("ViewModel.OutputDirectory", StringComparison.Ordinal));
 
         string? settings = FindAppFile(Path.Combine("Services", "AppSettings.cs"));
         Check("W10 设置项落盘：引擎开关", settings?.Contains("match_engine_v2", StringComparison.Ordinal) == true);

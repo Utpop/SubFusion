@@ -30,6 +30,8 @@
             <converters:FileNameConverter x:Key="FileName" />
             <!-- bool 取反：把「跟随源目录开着」接到「固定目录输入框应禁用」 -->
             <converters:BoolNegateConverter x:Key="BoolNegate" />
+            <!-- 某开关关着时才出现的提示（false 显示） -->
+            <converters:BoolNegateToVisibleConverter x:Key="BoolNegateToVisible" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

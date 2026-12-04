@@ -37,7 +37,8 @@
                                Text="选择一个父文件夹，程序会把它下面的每个第一层子文件夹各自合并为一个视频，成品以该子文件夹的名称命名，并统一写入父文件夹。合并完成后自动进入下一个子文件夹。" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <ProgressRing IsActive="{x:Bind ViewModel.Scanning, Mode=OneWay}" Width="18" Height="18" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.Scanning, Mode=OneWay}" Width="18" Height="18"
+                                  Visibility="{x:Bind ViewModel.Scanning, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
                     <TextBlock Text="{x:Bind ViewModel.FolderCountText, Mode=OneWay}"
                                Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -52,21 +53,21 @@
                               ToolTipService.ToolTip="重新读取父文件夹下的子文件夹；已有的扫描结果会被替换。">
                     <AppBarButton.Icon><FontIcon Glyph="&#xE72C;"/></AppBarButton.Icon>
                 </AppBarButton>
-                <AppBarSeparator />
-                <AppBarButton Label="重置状态" Command="{x:Bind ViewModel.ClearAllCommand}"
-                              ToolTipService.ToolTip="把所有行的状态恢复为「等待」，不影响任何文件。">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE777;"/></AppBarButton.Icon>
-                </AppBarButton>
                 <CommandBar.SecondaryCommands>
                     <AppBarButton Label="打开父文件夹" Command="{x:Bind ViewModel.OpenOutputFolderCommand}">
                         <AppBarButton.Icon><FontIcon Glyph="&#xE838;"/></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarSeparator />
+                    <AppBarButton Label="重置所有行的状态" Command="{x:Bind ViewModel.ClearAllCommand}"
+                                  ToolTipService.ToolTip="把所有行的状态恢复为「等待」，不影响磁盘文件；已完成/失败的记录会丢失。">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE777;"/></AppBarButton.Icon>
                     </AppBarButton>
                 </CommandBar.SecondaryCommands>
             </CommandBar>
         </Grid>
 
         <!-- ==================== 左：父文件夹与任务列表 ==================== -->
-        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0" MinWidth="480">
+        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0" MinWidth="380">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -74,7 +75,7 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Padding="16,14,16,10" Spacing="6">
+                <StackPanel Grid.Row="0" Padding="16,16,16,8" Spacing="6">
                     <TextBlock Text="父文件夹" Style="{StaticResource FieldLabelStyle}" />
                     <Grid ColumnSpacing="6">
                         <Grid.ColumnDefinitions>
@@ -85,18 +86,19 @@
                                  PlaceholderText="选择包含多个子文件夹的父文件夹"
                                  IsReadOnly="{x:Bind ViewModel.IsRunning, Mode=OneWay}" />
                         <Button Grid.Column="1" Content="浏览" Style="{StaticResource ToolbarButtonStyle}"
-                                Command="{x:Bind ViewModel.ChooseParentFolderCommand}" />
+                                Command="{x:Bind ViewModel.ChooseParentFolderCommand}"
+                                IsEnabled="{x:Bind ViewModel.InputsEnabled, Mode=OneWay}" />
                     </Grid>
                     <TextBlock Text="{x:Bind ViewModel.ScanSummary, Mode=OneWay}"
                                Style="{StaticResource CaptionStyle}"
                                Visibility="{x:Bind ViewModel.ScanSummary, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
-                    <InfoBar Severity="Error" IsClosable="False"
+                    <InfoBar Severity="Error" IsClosable="True" Title="扫描失败"
                              IsOpen="{x:Bind ViewModel.ScanError, Mode=OneWay, Converter={StaticResource NotEmptyToBool}}"
-                             Message="{x:Bind ViewModel.ScanError, Mode=OneWay}" />
+                             Message="{x:Bind ViewModel.ScanErrorText, Mode=OneWay}" />
                 </StackPanel>
 
                 <!-- 列标题 -->
-                <Grid Grid.Row="1" Padding="12,8" ColumnSpacing="8"
+                <Grid Grid.Row="1" Padding="16,8,20,8" ColumnSpacing="8"
                       Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                       Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                     <Grid.ColumnDefinitions>
@@ -114,95 +116,107 @@
                   必须显式写 Mode=OneWay：x:Bind 默认 OneTime，不订阅 PropertyChanged，
                   行状态会永远停在扫描时的那一个值。自检里有对应的结构断言。
                 -->
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
-                              HorizontalScrollMode="Disabled"
-                              Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
-                    <StackPanel Padding="0,0,0,8">
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Rows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:BatchFolderRowViewModel">
-                                    <Grid Padding="12,8" ColumnSpacing="8" MinHeight="64">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="2*" MinWidth="180" />
-                                            <ColumnDefinition Width="90" />
-                                            <ColumnDefinition Width="Auto" MinWidth="90" />
-                                        </Grid.ColumnDefinitions>
+                <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Rows}"
+                          SelectionMode="None" IsItemClickEnabled="False"
+                          ItemContainerStyle="{StaticResource TaskListItemStyle}"
+                          ScrollViewer.HorizontalScrollMode="Disabled"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BatchFolderRowViewModel">
+                            <Grid Padding="16,8,20,8" ColumnSpacing="8" MinHeight="64">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" MinWidth="180" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="Auto" MinWidth="90" />
+                                </Grid.ColumnDefinitions>
 
-                                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon Glyph="&#xE8B7;" FontSize="13"
-                                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                          VerticalAlignment="Center" />
-                                                <TextBlock Text="{x:Bind FolderName, Mode=OneWay}"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTipService.ToolTip="{x:Bind FolderPath, Mode=OneWay}" />
-                                            </StackPanel>
-                                            <TextBlock Text="{x:Bind OutputName, Mode=OneWay}"
-                                                       Style="{StaticResource CaptionStyle}"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       ToolTipService.ToolTip="{x:Bind OutputName, Mode=OneWay}" />
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource CaptionSize}"
+                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  VerticalAlignment="Center" />
+                                        <TextBlock Text="{x:Bind FolderName, Mode=OneWay}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTipService.ToolTip="{x:Bind FolderPath, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind OutputName, Mode=OneWay}"
+                                               Style="{StaticResource CaptionStyle}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{x:Bind OutputName, Mode=OneWay}" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="1" Text="{x:Bind VideoCountText, Mode=OneWay}"
+                                           Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                    <!-- 状态胶囊：文字 12px + 同色字形，颜色不再是唯一信号 -->
+                                    <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
+                                            Background="{x:Bind StatusTag, Mode=OneWay, Converter={StaticResource StateTagToBrush}, ConverterParameter=Tint}">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <FontIcon Glyph="{x:Bind StatusGlyph, Mode=OneWay}" FontSize="12"
+                                                      VerticalAlignment="Center"
+                                                      Foreground="{x:Bind StatusTag, Mode=OneWay, Converter={StaticResource StateTagToBrush}}" />
+                                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}"
+                                                       Style="{StaticResource CaptionStyle}" FontWeight="SemiBold"
+                                                       Foreground="{x:Bind StatusTag, Mode=OneWay, Converter={StaticResource StateTagToBrush}}" />
                                         </StackPanel>
+                                    </Border>
+                                    <ProgressBar Value="{x:Bind Percent, Mode=OneWay}" Maximum="100"
+                                                 Height="{StaticResource ProgressBarThickness}"
+                                                 Visibility="{x:Bind Running, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
+                                    <TextBlock Text="{x:Bind Detail, Mode=OneWay}"
+                                               Style="{StaticResource CaptionStyle}"
+                                               TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                                               Visibility="{x:Bind Detail, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
 
-                                        <TextBlock Grid.Column="1" Text="{x:Bind VideoCountText, Mode=OneWay}"
-                                                   Style="{StaticResource CaptionStyle}" VerticalAlignment="Center" />
+                <!-- 被跳过的文件夹：只说明原因，不参与执行 -->
+                <StackPanel Grid.Row="2" VerticalAlignment="Bottom" Spacing="6" Margin="16,12,16,12"
+                            Visibility="{x:Bind ViewModel.HasSkipped, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
+                    <TextBlock Text="已跳过的子文件夹" Style="{StaticResource SectionTitleStyle}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.SkippedRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:BatchFolderRowViewModel">
+                                <Grid Padding="0,4" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" MinWidth="180" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind FolderName, Mode=OneWay}"
+                                               Style="{StaticResource CaptionStyle}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{x:Bind FolderPath, Mode=OneWay}" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind StatusText, Mode=OneWay}"
+                                               Style="{StaticResource CaptionStyle}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
 
-                                        <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
-                                            <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
-                                                    Background="{x:Bind StatusTag, Mode=OneWay, Converter={StaticResource StateTagToBrush}, ConverterParameter=Tint}">
-                                                <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11"
-                                                           Foreground="{x:Bind StatusTag, Mode=OneWay, Converter={StaticResource StateTagToBrush}}" />
-                                            </Border>
-                                            <ProgressBar Value="{x:Bind Percent, Mode=OneWay}" Maximum="100" Height="3"
-                                                         Visibility="{x:Bind Running, Mode=OneWay, Converter={StaticResource BoolToVisible}}" />
-                                            <TextBlock Text="{x:Bind Detail, Mode=OneWay}" FontSize="11"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
-                                                       Visibility="{x:Bind Detail, Mode=OneWay, Converter={StaticResource NotEmptyToVisible}}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <!-- 被跳过的文件夹：只说明原因，不参与执行 -->
-                        <StackPanel Spacing="6" Margin="12,14,12,0"
-                                    Visibility="{x:Bind ViewModel.HasSkipped, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
-                            <TextBlock Text="已跳过的子文件夹" Style="{StaticResource SectionTitleStyle}" />
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.SkippedRows}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:BatchFolderRowViewModel">
-                                        <Grid Padding="0,4" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="2*" MinWidth="180" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{x:Bind FolderName, Mode=OneWay}"
-                                                       Style="{StaticResource CaptionStyle}"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       ToolTipService.ToolTip="{x:Bind FolderPath, Mode=OneWay}" />
-                                            <TextBlock Grid.Column="1" Text="{x:Bind StatusText, Mode=OneWay}"
-                                                       Style="{StaticResource CaptionStyle}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-
-                <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="10" Margin="24"
+                <!-- 空状态：给一个直接可点的入口，不用回头去命令条找 -->
+                <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="12" Margin="24"
                             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay, Converter={StaticResource BoolToVisible}}">
                     <FontIcon Glyph="&#xE8E5;" FontSize="40"
                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     <TextBlock Text="尚未选择父文件夹" Style="{StaticResource EmptyStateTitleStyle}" />
                     <TextBlock Style="{StaticResource EmptyStateBodyStyle}"
-                               Text="点击上方「选择父文件夹」。程序会扫描其中的第一层子文件夹，每个至少含两个视频的文件夹各合并为一个成品，成品名取自该文件夹的名称。仅含一个视频或没有视频的文件夹会被跳过并列出原因。" />
+                               Text="程序会扫描其中的第一层子文件夹，每个至少含两个视频的文件夹各合并为一个成品，成品名取自该文件夹的名称。仅含一个视频或没有视频的文件夹会被跳过并列出原因。" />
+                    <Button Content="选择父文件夹…" Style="{StaticResource PrimaryActionButtonStyle}"
+                            HorizontalAlignment="Center"
+                            Command="{x:Bind ViewModel.ChooseParentFolderCommand}" />
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- ==================== 右：设置 ==================== -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Width="360"
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="12,0,0,0"
+                      Width="{StaticResource SidePanelWidth}"
                       VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
                       HorizontalScrollMode="Disabled">
             <StackPanel Spacing="12">
@@ -211,7 +225,7 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE9D9;" FontSize="14" VerticalAlignment="Center" />
-                            <TextBlock Text="处理方式" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="处理方式" Style="{StaticResource CardTitleStyle}" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource CaptionStyle}"
                                    Text="每个子文件夹按各自的视频顺序合并，顺序为文件名自然排序（第 2 集排在 第 10 集之前）。参数一致时直接拼接，不重新编码；参数不一致时按下述设置重新编码。" />
@@ -222,7 +236,7 @@
 
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="输出格式" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="输出格式" Style="{StaticResource CardTitleStyle}" />
                         <StackPanel Spacing="4">
                             <TextBlock Text="容器" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Containers}"
@@ -242,7 +256,7 @@
 
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="需要重新编码时的设置" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="需要重新编码时的设置" Style="{StaticResource CardTitleStyle}" />
                         <CheckBox Content="参数不一致时自动重新编码"
                                   IsEnabled="{x:Bind ViewModel.InputsEnabled, Mode=OneWay}"
                                   IsChecked="{x:Bind ViewModel.AllowReencode, Mode=TwoWay}"
@@ -280,9 +294,11 @@
                                 </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
-                                <TextBlock Text="画质（数值越小越清晰，文件体积越大）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="画质" Style="{StaticResource FieldLabelStyle}" />
                                 <NumberBox Minimum="0" Maximum="51" SmallChange="1" SpinButtonPlacementMode="Compact"
                                            Value="{x:Bind ViewModel.Crf, Mode=TwoWay}" />
+                                <TextBlock Style="{StaticResource CaptionStyle}"
+                                           Text="数值越小越清晰，文件体积越大。常用 18–28。" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -290,14 +306,26 @@
 
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="完成后处理" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="完成后处理" Style="{StaticResource CardTitleStyle}" />
                         <CheckBox Content="完成后校验文件（画面、时长、章节、是否可解码）"
                                   IsEnabled="{x:Bind ViewModel.InputsEnabled, Mode=OneWay}"
                                   IsChecked="{x:Bind ViewModel.VerifyOutput, Mode=TwoWay}" />
-                        <CheckBox Content="校验通过后删除原始视频"
-                                  IsEnabled="{x:Bind ViewModel.InputsEnabled, Mode=OneWay}"
-                                  IsChecked="{x:Bind ViewModel.DeleteSource, Mode=TwoWay}"
-                                  ToolTipService.ToolTip="每个文件夹合并成功且输出通过校验后，删除该文件夹中参与合并的原始视频。此操作不可撤销。" />
+                        <Border Style="{StaticResource DangerSurfaceStyle}">
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="14" VerticalAlignment="Center"
+                                              Foreground="{ThemeResource StatusDangerBrush}" />
+                                    <TextBlock Text="校验通过后删除原始视频" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" />
+                                    <CheckBox IsChecked="{x:Bind ViewModel.DeleteSource, Mode=TwoWay}"
+                                              IsEnabled="{x:Bind ViewModel.InputsEnabled, Mode=OneWay}"
+                                              MinWidth="0" Padding="4,0"
+                                              ToolTipService.ToolTip="每个文件夹合并成功且输出通过校验后，删除该文件夹中参与合并的原始视频。此操作不可撤销。" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
+                                           Text="删除的文件不会进入回收站，且无法恢复。" />
+                            </StackPanel>
+                        </Border>
                         <InfoBar Severity="Warning" IsClosable="False"
                                  IsOpen="{x:Bind ViewModel.DeleteSource, Mode=OneWay}"
                                  Title="删除前将逐项确认文件完好"
@@ -308,7 +336,8 @@
         </ScrollViewer>
 
         <!-- ==================== 底部操作栏 ==================== -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}" Padding="12">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CardStyle}"
+                Padding="{StaticResource BottomBarPadding}">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -316,9 +345,14 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Button Content="开始批量合并" Style="{StaticResource AccentButtonStyle}" Padding="28,8"
-                        Command="{x:Bind ViewModel.StartCommand}" />
+                <Button Content="开始批量合并" Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{x:Bind ViewModel.StartCommand}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
+                </Button>
                 <Button Grid.Column="1" Content="取消" Command="{x:Bind ViewModel.CancelCommand}"
+                        MinWidth="{StaticResource SmallButtonMinWidth}"
                         IsEnabled="{x:Bind ViewModel.CanCancel, Mode=OneWay}" />
 
                 <StackPanel Grid.Column="2" Spacing="4">
@@ -327,14 +361,17 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" FontWeight="SemiBold"
+                                   Style="{StaticResource CaptionStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProgressDetail, Mode=OneWay}"
                                    Style="{StaticResource CaptionStyle}" TextTrimming="CharacterEllipsis" />
                     </Grid>
-                    <ProgressBar Value="{x:Bind ViewModel.OverallProgress, Mode=OneWay}" Maximum="100" Height="4" />
-                    <InfoBar IsClosable="False"
+                    <ProgressBar Value="{x:Bind ViewModel.OverallProgress, Mode=OneWay}" Maximum="100"
+                                 Height="{StaticResource ProgressBarThickness}" />
+                    <InfoBar IsClosable="True"
                              Severity="{x:Bind ViewModel.ResultOk, Mode=OneWay, Converter={StaticResource ResultOkToSeverity}}"
                              IsOpen="{x:Bind ViewModel.HasResult, Mode=OneWay}"
+                             Title="{x:Bind ViewModel.ResultTitle, Mode=OneWay}"
                              Message="{x:Bind ViewModel.ResultText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
