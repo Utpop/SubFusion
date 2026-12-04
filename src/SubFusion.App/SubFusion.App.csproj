@@ -25,8 +25,8 @@
       Core/Constants.cs 的 AppVersion 用于标题栏；发布新版本时两处一起改，
       否则文件属性会一直停在旧版本号。
     -->
-    <Version>2.6.0</Version>
-    <FileVersion>2.6.0.0</FileVersion>
+    <Version>2.7.0</Version>
+    <FileVersion>2.7.0.0</FileVersion>
     <AssemblyVersion>2.0.0.0</AssemblyVersion>
     <Product>SubFusion</Product>
     <Company>Utpop</Company>
@@ -67,8 +67,33 @@
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);NETSDK1244</MSBuildWarningsAsMessages>
   </PropertyGroup>
 
+  <!--
+    只引用实际用到的 Windows App SDK 组件包，不用元包 Microsoft.WindowsAppSDK。
+
+    元包会带进 AI / ML / Search / Widgets 四组原生库：
+      onnxruntime.dll                  23.1 MB
+      DirectML.dll                     18.7 MB
+      Microsoft.Windows.Search.dll      4.2 MB
+      Microsoft.Asg.SemanticIndex.*     4.0 MB
+      Microsoft.Windows.AI.*           11.4 MB
+      Microsoft.Windows.Widgets.dll     2.5 MB
+    合计约 55 MB，而本程序对这些 API 的引用数为 0。
+    PublishTrimmed 只裁托管程序集，对原生 DLL 无效，所以必须靠换包剔除。
+
+    实测（单文件 + 自包含 + 压缩）：
+      元包            94.6 MB
+      本组合（本文）   70.0 MB
+
+    DWrite 不能省：DWriteCore.dll（3.2 MB）在 WinUI 文字渲染链路上，
+    虽然 PE 导入表没有直接引用，但字符串交叉引用指向 SubFusion.dll 与 DWriteCore 双向。
+    WinUI 组件包本身已依赖 Base / Foundation / InteractiveExperiences / WebView2，会传递引入。
+
+    历史坑位：组件包 + 单文件 + 自包含 在 WinAppSDK 1.8 早期版本会构建出无法启动的产物
+    （microsoft/WindowsAppSDK#5969），修复在 1.8.4。本项目用 2.6.5，不受影响。
+  -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.5" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.6.5" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
   </ItemGroup>
 

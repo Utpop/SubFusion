@@ -109,6 +109,9 @@ SubFusion 是一款 Windows x64 桌面工具，用于处理本地视频与字幕
 从 [Releases](https://github.com/Utpop/SubFusion/releases) 页面下载最新版本的 `SubFusion.exe`。
 
 - 该文件为单文件自包含程序，已内置 .NET 8 运行时与 Windows App SDK，**无需另行安装** .NET 或 Windows App SDK。
+- 体积约 **70 MiB**（v2.7.0 起；此前的 2.6.x 为 232 MiB）。已启用单文件压缩，并把
+  Windows App SDK 从元包换成只含 WinUI / DWrite 的组件包，剔除了程序用不到的 AI / ML /
+  Search / Widgets 原生库（约 55 MiB）。
 - 建议保持文件名为 `SubFusion.exe` 后直接双击运行。
 - 程序清单声明 `requireAdministrator`，首次运行将请求管理员权限（UAC）提升，用于写入受保护目录及拖放兼容。
 - 单文件版首次启动会向 `%TEMP%\.net\` 释放运行时文件，属 .NET 官方单文件机制，后续启动不再重复释放。
@@ -231,6 +234,8 @@ SubFusion/
 3. 运行日志仅在界面内显示，不写入磁盘；未处理异常会记录至 `%TEMP%\subfusion_crash.txt`。
 4. MP4 容器不支持图形字幕与自动章节；HDR 色调映射要求 ffmpeg 包含 `zscale` 与 `tonemap` 滤镜。
 5. 视频裁剪的「保留字幕轨」默认关闭：字幕时间轴不会随裁剪重算，保留后可能不同步。
+6. 单文件版启用了 bundle 压缩，冷启动需先把程序集解压进内存，比未压缩版慢一点；
+   70 MiB 已是 WinUI 3 自包含应用的实际下限，进一步瘦身需先完成 `{Binding}` → `x:Bind` 改造（见 [AGENT.MD](AGENT.MD) 7.2）。
 
 ---
 

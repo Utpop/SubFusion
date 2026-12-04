@@ -362,7 +362,7 @@ $env:TMP = $tmp; $env:TEMP = $tmp
 **构建陷阱**：`ops_edit_file` 会保留文件原始 mtime，MSBuild 增量构建可能据此跳过编译，
 表现是「改了代码但测试仍是旧结果」。改完源码后一律用 `--no-incremental` 构建（或 `touch` 目标文件）。
 
-**依赖版本**（已评估，暂不升级）：`Microsoft.WindowsAppSDK` 2.6.5、`CommunityToolkit.Mvvm` 8.3.2
+**依赖版本**（已评估，暂不升级）：`Microsoft.WindowsAppSDK.WinUI` / `.DWrite` 2.6.5（**不引元包**，见 7.2 体积优化）、`CommunityToolkit.Mvvm` 8.3.2
 （8.4.x 在 WinUI 3 字段式 `[ObservableProperty]` 下会报 54 条 MVVMTK0045）、
 `System.Text.Encoding.CodePages` 9.0.0。TFM 保持 `net8.0`。
 
@@ -409,11 +409,71 @@ G/H 的素材全部由 ffmpeg 现场生成（`lavfi` testsrc/smptebars/sine）�
 
 ### 7.2 单文件发布
 
-`-p:PublishProfile=SingleFile` 时输出**只有一个文件** `dist/SingleExe/SubFusion.exe`（约 220 MiB）。
+`-p:PublishProfile=SingleFile` 时输出**只有一个文件** `dist/SingleExe/SubFusion.exe`（**70.0 MiB**）。
 关键属性：`EnableMsixTooling=true`（嵌入 resources.pri）、`WindowsPackageType=None`、
 `IncludeAllContentForSelfExtract=true`、`IncludeNativeLibrariesForSelfExtract=true`、
-`WindowsAppSDKSelfContained=true`、`SelfContained=true`、`RuntimeIdentifier=win-x64`。
-未启用裁剪 / R2R / 压缩（XAML 反射绑定与 WinRT 激活不兼容激进裁剪；压缩会拖慢每次启动）。
+`WindowsAppSDKSelfContained=true`、`SelfContained=true`、`RuntimeIdentifier=win-x64`、
+`EnableCompressionInSingleFile=true`。
+未启用裁剪 / R2R（XAML 还有 18 处 `{Binding}` 走运行时反射，裁剪前必须先改 `x:Bind`）。
+
+#### 体积优化（v2.7.0，实测数据）
+
+单文件 EXE 从 **232.3 MiB 降到 70.0 MiB（-70%）**，两处改动：
+
+**其一，`EnableCompressionInSingleFile=true`**（`SingleFile.pubxml`）。
+bundle 内程序集与原生库统一走 deflate。232.3 → 94.6 MiB。
+代价：不开压缩时程序集直接从 bundle 内存映射，开了要解压进私有工作内存，冷启动稍慢。
+本项目 `PublishReadyToRun=false`、无 R2R 映像，额外内存远小于官方文档的最坏情况。
+该属性只支持自包含发布，`SelfContained=false` 会报 `NETSDK1176`。
+
+**其二，不用元包，只引组件包**（`SubFusion.App.csproj`）：
+
+```xml
+<PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.5" />
+<PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.6.5" />
+```
+
+元包 `Microsoft.WindowsAppSDK` 会传递带进四组原生库，而本项目对这些 API 的引用数为 **0**：
+
+| 被剔除的包 | 体积 | 内容 |
+|---|---|---|
+| Microsoft.Windows.AI.MachineLearning | 43.1 MiB | `onnxruntime.dll` 23.1 + `DirectML.dll` 18.7 |
+| Microsoft.WindowsAppSDK.AI | 11.4 MiB | 语义索引 / 图像 / 文本 / 视频模型 |
+| Microsoft.WindowsAppSDK.Search | 4.4 MiB | `Microsoft.Windows.Search.dll` |
+| Microsoft.WindowsAppSDK.Widgets | 2.7 MiB | `Microsoft.Windows.Widgets.dll` |
+
+`PublishTrimmed` **只裁托管程序集，对原生 DLL 完全无效**（微软在 issue #5969 / #6015 里明确回复过），
+所以这部分只能靠换包剔除，不可能靠裁剪解决。94.6 → 70.0 MiB。
+
+`DWrite` 不能省：`DWriteCore.dll`（3.2 MiB）在 WinUI 文字渲染链路上，
+PE 导入表没有直接引用，但字符串交叉引用在 `SubFusion.dll` 与 `DWriteCore.dll` 之间是双向的。
+`WinUI` 组件包自身已传递依赖 Base / Foundation / InteractiveExperiences / WebView2。
+
+**踩过的坑**：组件包 + 单文件 + 自包含 在 WinAppSDK 1.8 早期会构建出无法启动的产物
+（microsoft/WindowsAppSDK#5969），修复在 1.8.4；本项目 2.6.5 不受影响。
+换包后必须复核 bundle 清单（见 7.2.1 的验证方法），确认 `resources.pri` / `*.xbf` 仍在。
+
+**试过但没用的**（不要重复尝试）：
+
+| 手段 | 结果 |
+|---|---|
+| `SatelliteResourceLanguages=zh-Hans` | 92 个语言目录一个没少（WinUI 资源走 Content，不是 satellite assembly） |
+| 剥离 `mscordaccore` / `mscordbi` / `DiaSymReader` / `createdump` | 写了两种挂钩时机的 MSBuild target，均未生效，EXE 只差 36 字节 |
+| `OptimizationPreference=Size`（不裁剪） | 70.0 → 70.0 MiB，只影响裁剪器取舍倾向 |
+| 把 `Microsoft.Windows.SDK.NET` 标 `IsTrimmable` | 38.369933 → 38.369960 MiB，无效 |
+| TFM 从 19041 降到 17763 | 69.7 vs 70.0 MiB，投影差异被别的包补回，不值得 |
+
+**为什么不做框架依赖发布**：`SelfContained=false` 时 `EnableCompressionInSingleFile` 直接报
+`NETSDK1176`（压缩只支持自包含）。不压缩实测 103.6 MiB，比现在还大，
+且要求用户预装 .NET 8 桌面运行时，违背「双击即用」定位。
+
+**下一步（未做）**：`PublishTrimmed=true` + `TrimMode=partial` 实测可到 **38.4 MiB**（-83%）。
+阻塞点：仓库还有 18 处传统 `{Binding}`（`MainWindow.xaml` 的 `Header`/`ToolText`/`StatusText`/`TaskSummary`、
+`SubtitleTrackDialog.xaml` 的 `IsSelected` 等），走运行时反射，裁剪器看不到目标。
+必须先把它们改成 `x:Bind`（或加 `TrimmerRootAssembly`），再实跑一次 GUI 验证，才能开。
+`TrimMode=full` 只比 partial 再省 0.5 MiB，不值得承担风险。
+裁剪后的 38 MiB 里 `Microsoft.ui.xaml.dll` 15.2 + `Microsoft.UI.Xaml.Controls.dll` 7.5 + coreclr 5.0
+等 WinUI 原生栈已无法再减，这就是 WinUI 3 自包含应用的下限。
 
 `NETSDK1244` 已在该 pubxml 内定向抑制并注明原因：WinAppSDK 的单文件 targets 依赖
 「全部内容解压到磁盘 + SxS 重定向」，去掉 `IncludeAllContentForSelfExtract` 会让产物无法启动。
