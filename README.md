@@ -253,4 +253,4 @@ SubFusion/
 
 ## 八、许可证
 
-本仓库暂未附带开源许可证文件。如需在项目中复用代码，请先与作者联系。
+本项目以 MIT License 发布，详见 [LICENSE](LICENSE)。
